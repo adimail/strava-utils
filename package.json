@@ -11,19 +11,28 @@
 	"dependencies": {
 		"@gsap/react": "^2.1.2",
 		"@hookform/resolvers": "^5.2.2",
+		"@react-three/drei": "^10.7.7",
+		"@react-three/fiber": "^8.17.10",
 		"@rsbuild/plugin-css-minimizer": "^1.1.1",
 		"@tailwindcss/postcss": "^4.1.18",
 		"@tanstack/react-query": "^5.90.18",
 		"@tanstack/react-router": "^1.150.0",
 		"@tanstack/react-router-devtools": "^1.150.0",
 		"@tanstack/react-table": "^8.21.3",
+		"@tmcw/togeojson": "^7.1.2",
+		"@types/file-saver": "^2.0.7",
+		"@types/proj4": "^2.19.0",
 		"date-fns": "^4.1.0",
+		"file-saver": "^2.0.5",
+		"proj4": "^2.20.2",
 		"react": "^18",
 		"react-dom": "^18",
 		"react-hook-form": "^7.71.1",
 		"react-hot-toast": "^2.6.0",
 		"tailwind-merge": "^3.4.0",
 		"tailwindcss": "^4.1.18",
+		"three": "^0.182.0",
+		"three-csg-ts": "^3.2.0",
 		"vaul": "^1.1.2",
 		"zod": "^4.3.6",
 		"zustand": "^5.0.11"
@@ -35,6 +44,7 @@
 		"@tanstack/router-plugin": "^1.150.0",
 		"@types/react": "^18",
 		"@types/react-dom": "^18",
+		"@types/three": "^0.182.0",
 		"typescript": "^5"
 	}
 }

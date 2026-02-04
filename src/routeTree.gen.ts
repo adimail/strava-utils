@@ -11,13 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
-import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
-import { Route as AuthSigninRouteImport } from './routes/_auth/signin'
-import { Route as AuthLoginRouteImport } from './routes/_auth/login'
-import { Route as AppTablesIndexRouteImport } from './routes/_app/tables/index'
-import { Route as AppFormsIndexRouteImport } from './routes/_app/forms/index'
-import { Route as AppComponentsIndexRouteImport } from './routes/_app/components/index'
-import { Route as AppAboutIndexRouteImport } from './routes/_app/about/index'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -28,113 +21,28 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AuthSignupRoute = AuthSignupRouteImport.update({
-  id: '/_auth/signup',
-  path: '/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthSigninRoute = AuthSigninRouteImport.update({
-  id: '/_auth/signin',
-  path: '/signin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthLoginRoute = AuthLoginRouteImport.update({
-  id: '/_auth/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppTablesIndexRoute = AppTablesIndexRouteImport.update({
-  id: '/tables/',
-  path: '/tables/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppFormsIndexRoute = AppFormsIndexRouteImport.update({
-  id: '/forms/',
-  path: '/forms/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppComponentsIndexRoute = AppComponentsIndexRouteImport.update({
-  id: '/components/',
-  path: '/components/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAboutIndexRoute = AppAboutIndexRouteImport.update({
-  id: '/about/',
-  path: '/about/',
-  getParentRoute: () => AppRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
-  '/login': typeof AuthLoginRoute
-  '/signin': typeof AuthSigninRoute
-  '/signup': typeof AuthSignupRoute
-  '/about/': typeof AppAboutIndexRoute
-  '/components/': typeof AppComponentsIndexRoute
-  '/forms/': typeof AppFormsIndexRoute
-  '/tables/': typeof AppTablesIndexRoute
 }
 export interface FileRoutesByTo {
-  '/login': typeof AuthLoginRoute
-  '/signin': typeof AuthSigninRoute
-  '/signup': typeof AuthSignupRoute
   '/': typeof AppIndexRoute
-  '/about': typeof AppAboutIndexRoute
-  '/components': typeof AppComponentsIndexRoute
-  '/forms': typeof AppFormsIndexRoute
-  '/tables': typeof AppTablesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
-  '/_auth/login': typeof AuthLoginRoute
-  '/_auth/signin': typeof AuthSigninRoute
-  '/_auth/signup': typeof AuthSignupRoute
   '/_app/': typeof AppIndexRoute
-  '/_app/about/': typeof AppAboutIndexRoute
-  '/_app/components/': typeof AppComponentsIndexRoute
-  '/_app/forms/': typeof AppFormsIndexRoute
-  '/_app/tables/': typeof AppTablesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/login'
-    | '/signin'
-    | '/signup'
-    | '/about/'
-    | '/components/'
-    | '/forms/'
-    | '/tables/'
+  fullPaths: '/'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/login'
-    | '/signin'
-    | '/signup'
-    | '/'
-    | '/about'
-    | '/components'
-    | '/forms'
-    | '/tables'
-  id:
-    | '__root__'
-    | '/_app'
-    | '/_auth/login'
-    | '/_auth/signin'
-    | '/_auth/signup'
-    | '/_app/'
-    | '/_app/about/'
-    | '/_app/components/'
-    | '/_app/forms/'
-    | '/_app/tables/'
+  to: '/'
+  id: '__root__' | '/_app' | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
-  AuthLoginRoute: typeof AuthLoginRoute
-  AuthSigninRoute: typeof AuthSigninRoute
-  AuthSignupRoute: typeof AuthSignupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -153,81 +61,21 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_auth/signup': {
-      id: '/_auth/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof AuthSignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_auth/signin': {
-      id: '/_auth/signin'
-      path: '/signin'
-      fullPath: '/signin'
-      preLoaderRoute: typeof AuthSigninRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_auth/login': {
-      id: '/_auth/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof AuthLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/tables/': {
-      id: '/_app/tables/'
-      path: '/tables'
-      fullPath: '/tables/'
-      preLoaderRoute: typeof AppTablesIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/forms/': {
-      id: '/_app/forms/'
-      path: '/forms'
-      fullPath: '/forms/'
-      preLoaderRoute: typeof AppFormsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/components/': {
-      id: '/_app/components/'
-      path: '/components'
-      fullPath: '/components/'
-      preLoaderRoute: typeof AppComponentsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/about/': {
-      id: '/_app/about/'
-      path: '/about'
-      fullPath: '/about/'
-      preLoaderRoute: typeof AppAboutIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
   }
 }
 
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
-  AppAboutIndexRoute: typeof AppAboutIndexRoute
-  AppComponentsIndexRoute: typeof AppComponentsIndexRoute
-  AppFormsIndexRoute: typeof AppFormsIndexRoute
-  AppTablesIndexRoute: typeof AppTablesIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
-  AppAboutIndexRoute: AppAboutIndexRoute,
-  AppComponentsIndexRoute: AppComponentsIndexRoute,
-  AppFormsIndexRoute: AppFormsIndexRoute,
-  AppTablesIndexRoute: AppTablesIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
-  AuthLoginRoute: AuthLoginRoute,
-  AuthSigninRoute: AuthSigninRoute,
-  AuthSignupRoute: AuthSignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
