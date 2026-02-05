@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Outlet, createRootRouteWithContext, Link } from "@tanstack/react-router";
-import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { Toaster } from "react-hot-toast";
 import { AppLogo } from "@/components/logos";
 import { ControlPanel } from "@/components/Controls/ControlPanel";
@@ -75,7 +74,6 @@ const RootLayout = () => {
           },
         }}
       />
-      <TanStackRouterDevtools />
     </QueryClientProvider>
   );
 };

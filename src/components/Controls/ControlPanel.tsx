@@ -1,7 +1,7 @@
 import { useRef, useLayoutEffect } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui";
-import { UploadIcon } from "@/components/icons";
+import { Upload } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useStreamingTerrain } from "@/hooks/useStreamingTerrain";
 import { parseGpx } from "@/processors/gpx/parseGpx";
@@ -125,7 +125,7 @@ export function ControlPanel() {
                 <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest">Source Data</h3>
                 <input type="file" accept=".gpx" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
                 <div onClick={() => fileInputRef.current?.click()} className="group relative w-full aspect-[2/1] rounded-xl border-2 border-dashed border-white/10 hover:border-brand/50 hover:bg-white/5 transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2 active:scale-[0.98]">
-                    <UploadIcon className="text-white/20 group-hover:text-brand transition-colors" />
+                    <Upload className="text-white/20 group-hover:text-brand transition-colors" />
                     <span className="text-xs font-bold text-white/40 group-hover:text-white transition-colors">{track ? "Replace GPX" : "Upload GPX File"}</span>
                 </div>
                 {track && <div className="bg-white/5 rounded-lg p-3 border border-white/10"><p className="text-[10px] uppercase text-white/40 font-bold mb-1">Active Track</p><p className="text-sm text-brand font-mono truncate">{track.name}</p></div>}

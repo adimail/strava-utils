@@ -3,6 +3,7 @@ import { OrbitControls, Grid } from "@react-three/drei";
 import { TerrainMesh } from "./TerrainMesh";
 import { RouteMesh } from "./RouteMesh";
 import { CameraController } from "./CameraController";
+import { RouteMarker } from "./RouteMarker";
 
 export function Scene() {
     return (
@@ -34,6 +35,7 @@ export function Scene() {
 
             <TerrainMesh />
             <RouteMesh />
+            <RouteMarker />
 
             <OrbitControls
                 makeDefault
@@ -44,6 +46,5 @@ export function Scene() {
                 dampingFactor={0.05}
             />
         </Canvas>
-
     );
 }

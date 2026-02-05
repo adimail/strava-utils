@@ -25,6 +25,7 @@ interface AppState {
   isDrawerOpen: boolean;
   isCameraLocked: boolean;
   cameraResetVersion: number;
+  hoveredPointIndex: number | null;
 
   setProcessing: (val: boolean) => void;
   loadGpx: (track: ParsedTrack, bbox: BoundingBox, proj: ProjectionSystem) => void;
@@ -35,6 +36,7 @@ interface AppState {
   toggleDrawer: (isOpen?: boolean) => void;
   setCameraLocked: (isLocked: boolean) => void;
   triggerCameraReset: () => void;
+  setHoveredPointIndex: (index: number | null) => void;
   reset: () => void;
 }
 
@@ -43,11 +45,12 @@ export const useAppStore = create<AppState>((set) => ({
   routeGeometry: null, elevationGrid: null, isTerrainReady: false, minElevation: Infinity,
   settings: { exaggeration: 50, resolution: 128, padding: 0.1, baseHeight: 20 },
   isDrawerOpen: false, isCameraLocked: false, cameraResetVersion: 0,
+  hoveredPointIndex: null,
 
   setProcessing: (isProcessing) => set({ isProcessing }),
   loadGpx: (track, bbox, projection) => set({ 
     track, bbox, projection, terrainGeometry: null, routeGeometry: null, 
-    elevationGrid: null, isTerrainReady: false, minElevation: Infinity 
+    elevationGrid: null, isTerrainReady: false, minElevation: Infinity, hoveredPointIndex: null
   }),
   setGeometries: (terrainGeometry, routeGeometry) => set({ terrainGeometry, routeGeometry }),
   updateSetting: (key, value) => set((state) => ({ settings: { ...state.settings, [key]: value } })),
@@ -70,8 +73,10 @@ export const useAppStore = create<AppState>((set) => ({
   toggleDrawer: (isOpen) => set((state) => ({ isDrawerOpen: isOpen ?? !state.isDrawerOpen })),
   setCameraLocked: (isLocked) => set({ isCameraLocked: isLocked }),
   triggerCameraReset: () => set((state) => ({ cameraResetVersion: state.cameraResetVersion + 1 })),
+  setHoveredPointIndex: (hoveredPointIndex) => set({ hoveredPointIndex }),
   reset: () => set({
     track: null, bbox: null, projection: null, terrainGeometry: null, routeGeometry: null,
-    elevationGrid: null, isTerrainReady: false, isDrawerOpen: false, cameraResetVersion: 0, minElevation: Infinity
+    elevationGrid: null, isTerrainReady: false, isDrawerOpen: false, cameraResetVersion: 0, 
+    minElevation: Infinity, hoveredPointIndex: null
   })
 }));

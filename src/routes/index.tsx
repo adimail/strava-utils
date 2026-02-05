@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui";
-import { ArrowRightIcon } from "@/components/icons";
+import { ChevronRightSquare } from "lucide-react";
 
 export const Route = createFileRoute("/")({
     component: LandingPage,
@@ -24,7 +24,7 @@ function LandingPage() {
                 <Link to="/editor">
                     <Button size="lg" className="min-w-[200px] group">
                         Open Editor
-                        <ArrowRightIcon className="group-hover:translate-x-1 transition-transform" />
+                        <ChevronRightSquare className="group-hover:translate-x-1 transition-transform" />
                     </Button>
                 </Link>
             </div>
