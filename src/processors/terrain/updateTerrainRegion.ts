@@ -17,16 +17,20 @@ export function updateTerrainRegion(
   
   for (let row = startRow; row < endRow; row++) {
     for (let col = 0; col < resolution; col++) {
+      // Vertex index in the Three.js BufferAttribute
       const vertexIndex = row * resolution + col;
+      // Index within the incoming batch chunk
       const dataIndex = (row - startRow) * resolution + col;
       
-      if (dataIndex < elevationData.length && vertexIndex < posAttribute.count) {
-        const height = elevationData[dataIndex] * exaggeration;
-        posAttribute.setY(vertexIndex, height);
+      if (vertexIndex < posAttribute.count && dataIndex < elevationData.length) {
+        const rawHeight = elevationData[dataIndex];
+        posAttribute.setY(vertexIndex, rawHeight * exaggeration);
       }
     }
   }
   
   posAttribute.needsUpdate = true;
+  // Note: Only compute normals if we have a significant portion loaded 
+  // or at the end of the batch to save performance.
   geometry.computeVertexNormals();
 }
