@@ -6,12 +6,12 @@ import { pluginCssMinimizer } from "@rsbuild/plugin-css-minimizer";
 export default defineConfig({
   plugins: [pluginReact(), pluginCssMinimizer()],
   html: {
-    title: "react-boilerplate",
+    title: "StravaMap3D",
     meta: {
       description: "Boilerplate for React applications",
     },
     // appIcon: {
-    //   name: "react-boilerplate",
+    //   name: "StravaMap3D",
     //   filename: "public/site.webmanifest",
     //   icons: [
     //     {

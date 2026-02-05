@@ -64,7 +64,7 @@ export function Footer() {
           <div className="md:col-span-4 footer-link-col">
             <Link to="/" className="flex items-center gap-2 mb-6">
               <AppLogo className="h-6 w-6" />
-              <span className="font-bold tracking-tight text-xl">react-boilerplate</span>
+              <span className="font-bold tracking-tight text-xl">StravaMap3D</span>
             </Link>
             <p className="text-text-secondary text-sm leading-relaxed max-w-xs">
               A high-performance boilerplate engineered for speed, type-safety,
@@ -141,7 +141,7 @@ export function Footer() {
 
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 pt-12 border-t border-white/5 footer-link-col">
           <p className="text-text-dim text-[10px] font-bold uppercase tracking-widest">
-            © {new Date().getFullYear()} react-boilerplate UI. ALL RIGHTS RESERVED.
+            © {new Date().getFullYear()} StravaMap3D UI. ALL RIGHTS RESERVED.
           </p>
           <div className="flex gap-8">
             <a
@@ -165,7 +165,7 @@ export function Footer() {
           ref={bigTextRef}
           className="text-[15vw] lg:text-[20vw] font-bold text-white/[0.02] leading-none tracking-tighter text-center whitespace-nowrap"
         >
-          react-boilerplate
+          StravaMap3D
         </h2>
       </div>
 

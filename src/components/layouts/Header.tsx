@@ -3,7 +3,6 @@ import gsap from "gsap";
 import { useEffect, useRef, useState } from "react";
 import { MenuIcon } from "../icons";
 import { AppLogo } from "../logos";
-import { AuthButton } from "../ui";
 import {
   Drawer,
   DrawerContent,
@@ -102,10 +101,8 @@ export function Header() {
   const { headerRef, nameRef } = useHeaderAnimation();
 
   const navLinks = [
-    { to: "/", label: "Dashboard" },
-    { to: "/tables", label: "Tables" },
-    { to: "/components", label: "UI Kit" },
-    { to: "/forms", label: "Forms" },
+    { to: "/", label: "Home" },
+    { to: "/editor", label: "Editor" },
     { to: "/about", label: "About" },
   ];
 
@@ -132,7 +129,7 @@ export function Header() {
               className="overflow-hidden whitespace-nowrap flex items-center"
             >
               <span className="font-bold tracking-tight text-white ml-2">
-                react-boilerplate
+                StravaMap3D
               </span>
             </div>
           </Link>
@@ -154,10 +151,6 @@ export function Header() {
 
         {/* Right side Actions */}
         <div className="flex items-center gap-4 ml-8">
-          <div className="hidden md:block">
-            <AuthButton />
-          </div>
-
           {/* Mobile Menu */}
           <div className="md:hidden">
             <Drawer open={isOpen} onOpenChange={setIsOpen}>
@@ -184,9 +177,6 @@ export function Header() {
                       {link.label}
                     </Link>
                   ))}
-                  <div className="pt-8 mt-4 border-t border-white/5">
-                    <AuthButton />
-                  </div>
                 </nav>
               </DrawerContent>
             </Drawer>
