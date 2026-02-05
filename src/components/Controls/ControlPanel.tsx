@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useRef, useLayoutEffect } from "react";
+import { useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui";
 import { UploadIcon } from "@/components/icons";
 import { useAppStore } from "@/store/useAppStore";
@@ -11,12 +12,15 @@ import { exportStl } from "@/processors/mesh/exportStl";
 import * as THREE from "three";
 import { toast } from "react-hot-toast";
 import { saveAs } from "file-saver";
+import gsap from "gsap";
 
 export function ControlPanel() {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const settingsRef = useRef<HTMLDivElement>(null);
+    const location = useLocation();
+    const isEditor = location.pathname === "/editor";
 
     const {
-        isProcessing,
         settings,
         updateSetting,
         setProcessing,
@@ -29,6 +33,34 @@ export function ControlPanel() {
         routeGeometry
     } = useAppStore();
 
+    useLayoutEffect(() => {
+        if (!settingsRef.current) return;
+
+        if (isEditor) {
+            gsap.to(settingsRef.current, {
+                height: "auto",
+                opacity: 1,
+                duration: 0.4,
+                ease: "power3.out",
+                display: "block",
+                marginTop: 24,
+                paddingTop: 24
+            });
+        } else {
+            gsap.to(settingsRef.current, {
+                height: 0,
+                opacity: 0,
+                duration: 0.3,
+                ease: "power3.in",
+                marginTop: 0,
+                paddingTop: 0,
+                onComplete: () => {
+                    if (settingsRef.current) settingsRef.current.style.display = "none";
+                }
+            });
+        }
+    }, [isEditor]);
+
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -39,21 +71,14 @@ export function ControlPanel() {
         try {
             const text = await file.text();
             const parsedTrack = await parseGpx(text);
-
-            // Calculate Bounds
             const computedBbox = computeBoundingBox(parsedTrack.points, settings.padding);
-
-            // Setup Projection centered on track
             const proj = new ProjectionSystem(computedBbox.centerLat, computedBbox.centerLon);
 
             loadGpx(parsedTrack, computedBbox, proj);
-
-            // Trigger Initial Build
             rebuildGeometry(parsedTrack, computedBbox, proj, settings);
 
             toast.success("GPX Loaded", { id: toastId });
         } catch (err) {
-            console.error(err);
             toast.error("Failed to load GPX", { id: toastId });
         } finally {
             setProcessing(false);
@@ -72,12 +97,9 @@ export function ControlPanel() {
         const minXY = activeProj.toCartesian({ lat: activeBbox.minLat, lon: activeBbox.minLon });
         const maxXY = activeProj.toCartesian({ lat: activeBbox.maxLat, lon: activeBbox.maxLon });
 
-        const width = Math.abs(maxXY.x - minXY.x);
-        const height = Math.abs(maxXY.y - minXY.y);
-
         const terrainGeo = generateTerrainGeometry(null, {
-            width,
-            height,
+            width: Math.abs(maxXY.x - minXY.x),
+            height: Math.abs(maxXY.y - minXY.y),
             resolution: activeSettings.resolution,
             exaggeration: activeSettings.exaggeration
         });
@@ -96,10 +118,8 @@ export function ControlPanel() {
     const handleExport = () => {
         if (!terrainGeometry || !routeGeometry) return;
         const group = new THREE.Group();
-        const tMesh = new THREE.Mesh(terrainGeometry);
-        const rMesh = new THREE.Mesh(routeGeometry);
-        group.add(tMesh);
-        group.add(rMesh);
+        group.add(new THREE.Mesh(terrainGeometry));
+        group.add(new THREE.Mesh(routeGeometry));
 
         const blob = exportStl(group);
         saveAs(blob, "terrain-model.stl");
@@ -108,7 +128,6 @@ export function ControlPanel() {
 
     return (
         <div className="p-6 space-y-8">
-            {/* Upload Section */}
             <div className="space-y-3">
                 <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest">
                     Source Data
@@ -141,13 +160,15 @@ export function ControlPanel() {
                     <div className="bg-white/5 rounded-lg p-3 border border-white/10">
                         <p className="text-[10px] uppercase text-white/40 font-bold mb-1">Active Track</p>
                         <p className="text-sm text-brand font-mono truncate">{track.name}</p>
-                        <p className="text-xs text-text-secondary mt-1">{track.points.length} points processed</p>
                     </div>
                 )}
             </div>
 
-            {/* Parameters */}
-            <div className="space-y-6 pt-6 border-t border-white/5">
+            <div
+                ref={settingsRef}
+                className="space-y-6 border-t border-white/5 overflow-hidden"
+                style={{ display: isEditor ? 'block' : 'none' }}
+            >
                 <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest">
                     Mesh Settings
                 </h3>
@@ -187,19 +208,19 @@ export function ControlPanel() {
                         ))}
                     </div>
                 </div>
+                <div className="pt-6 border-t border-white/5">
+                    <Button
+                        variant="primary"
+                        className="w-full"
+                        disabled={!terrainGeometry}
+                        onClick={handleExport}
+                    >
+                        Download STL
+                    </Button>
+                </div>
             </div>
 
-            {/* Export */}
-            <div className="pt-6 border-t border-white/5">
-                <Button
-                    variant="primary"
-                    className="w-full"
-                    disabled={!terrainGeometry}
-                    onClick={handleExport}
-                >
-                    Download STL
-                </Button>
-            </div>
+
         </div>
     );
 }

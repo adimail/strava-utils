@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Outlet, createRootRouteWithContext } from "@tanstack/react-router";
+import { Outlet, createRootRouteWithContext, Link } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { Toaster } from "react-hot-toast";
+import { AppLogo } from "@/components/logos";
+import { ControlPanel } from "@/components/Controls/ControlPanel";
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -12,7 +14,36 @@ const RootLayout = () => {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <div className="flex h-screen w-full bg-background overflow-hidden">
+        <aside className="w-80 flex-shrink-0 flex flex-col border-r border-white/10 bg-surface z-20 relative">
+          <div className="h-14 flex items-center px-6 border-b border-white/10 shrink-0">
+            <Link to="/" className="flex items-center gap-2 group">
+              <AppLogo className="h-6 w-6" />
+              <span className="font-bold tracking-tight text-white">
+                Terrain<span className="text-brand">Gen</span>
+              </span>
+            </Link>
+          </div>
+
+          <div className="flex-1 overflow-y-auto scrollbar-hide">
+            <ControlPanel />
+          </div>
+
+          <div className="p-4 border-t border-white/10 shrink-0 bg-surface">
+            <Link
+              to="/about"
+              className="flex items-center justify-center w-full py-2 text-xs font-bold text-white/40 hover:text-white uppercase tracking-widest border border-white/5 rounded-lg hover:bg-white/5 transition-all"
+            >
+              About Project
+            </Link>
+          </div>
+        </aside>
+
+        <main className="flex-1 relative bg-black overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
+
       <Toaster
         position="bottom-right"
         reverseOrder={false}

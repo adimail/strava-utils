@@ -1,31 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Scene } from "@/components/Canvas3D/Scene";
-import { ControlPanel } from "@/components/Controls/ControlPanel";
-import { EditorLayout } from "@/components/layouts/EditorLayout";
-import { useLayoutEffect, useRef } from "react";
-import gsap from "gsap";
 
 export const Route = createFileRoute("/editor")({
-    component: TerrainEditor,
-});
-
-function TerrainEditor() {
-    const containerRef = useRef<HTMLDivElement>(null);
-
-    // Simple entrance animation for the canvas
-    useLayoutEffect(() => {
-        gsap.fromTo(
-            containerRef.current,
-            { opacity: 0 },
-            { opacity: 1, duration: 1, ease: "power2.out" }
-        );
-    }, []);
-
-    return (
-        <EditorLayout sidebar={<ControlPanel />}>
-            <div ref={containerRef} className="w-full h-full">
-                <Scene />
+    component: () => (
+        <div className="w-full h-full relative">
+            <Scene />
+            <div className="absolute top-4 right-4 z-10 pointer-events-none">
+                <div className="px-3 py-1 bg-black/50 backdrop-blur-md rounded-full border border-white/10 text-[10px] font-mono text-white/60">
+                    EPSG:3857 PROJECTION
+                </div>
             </div>
-        </EditorLayout>
-    );
-}
+        </div>
+    ),
+});
