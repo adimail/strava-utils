@@ -42,20 +42,26 @@ export function ControlPanel() {
                 opacity: 1,
                 duration: 0.4,
                 ease: "power3.out",
-                display: "block",
                 marginTop: 24,
-                paddingTop: 24
+                paddingTop: 24,
+                force3D: true,
+                overwrite: true,
+                visibility: "visible"
             });
         } else {
             gsap.to(settingsRef.current, {
                 height: 0,
                 opacity: 0,
                 duration: 0.3,
-                ease: "power3.in",
+                ease: "power3.inOut",
                 marginTop: 0,
                 paddingTop: 0,
+                force3D: true,
+                overwrite: true,
                 onComplete: () => {
-                    if (settingsRef.current) settingsRef.current.style.display = "none";
+                    if (settingsRef.current && !isEditor) {
+                        settingsRef.current.style.visibility = "hidden";
+                    }
                 }
             });
         }
@@ -147,7 +153,8 @@ export function ControlPanel() {
                         group relative w-full aspect-[2/1] 
                         rounded-xl border-2 border-dashed border-white/10 
                         hover:border-brand/50 hover:bg-white/5 
-                        transition-all cursor-pointer flex flex-col items-center justify-center gap-2
+                        transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2
+                        active:scale-[0.98]
                     "
                 >
                     <UploadIcon className="text-white/20 group-hover:text-brand transition-colors" />
@@ -167,7 +174,7 @@ export function ControlPanel() {
             <div
                 ref={settingsRef}
                 className="space-y-6 border-t border-white/5 overflow-hidden"
-                style={{ display: isEditor ? 'block' : 'none' }}
+                style={{ height: 0, opacity: 0, visibility: 'hidden' }}
             >
                 <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest">
                     Mesh Settings
@@ -197,9 +204,10 @@ export function ControlPanel() {
                                 key={res}
                                 onClick={() => handleUpdateSetting('resolution', res)}
                                 className={`
-                                    py-2 text-xs font-mono rounded-lg border transition-all
+                                    py-2 text-xs font-mono rounded-lg border transition-all duration-200
+                                    active:scale-95
                                     ${settings.resolution === res
-                                        ? 'bg-brand text-black border-brand font-bold'
+                                        ? 'bg-brand text-black border-brand font-bold shadow-[0_0_15px_rgba(253,224,71,0.2)]'
                                         : 'bg-white/5 text-text-secondary border-white/10 hover:border-white/20'}
                                 `}
                             >
@@ -219,8 +227,6 @@ export function ControlPanel() {
                     </Button>
                 </div>
             </div>
-
-
         </div>
     );
 }

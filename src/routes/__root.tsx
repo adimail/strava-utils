@@ -30,6 +30,10 @@ const RootLayout = () => {
           </div>
 
           <div className="p-4 border-t border-white/10 shrink-0 bg-surface">
+            <div className="flex gap-2">
+              <Link to="/" className="flex items-center justify-center w-full py-2 text-xs font-bold text-white/40 hover:text-white uppercase tracking-widest border border-white/5 rounded-lg hover:bg-white/5 transition-all">Home</Link>
+              <Link to="/editor" className="flex items-center justify-center w-full py-2 text-xs font-bold text-white/40 hover:text-white uppercase tracking-widest border border-white/5 rounded-lg hover:bg-white/5 transition-all">Editor</Link>
+            </div>
             <Link
               to="/about"
               className="flex items-center justify-center w-full py-2 text-xs font-bold text-white/40 hover:text-white uppercase tracking-widest border border-white/5 rounded-lg hover:bg-white/5 transition-all"
