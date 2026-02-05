@@ -55,7 +55,7 @@ export async function fetchTerrainBatch(
     const locations = chunk.map(p => `${p.lat},${p.lng}`).join('|');
     
     try {
-      const response = await apiFetch<ElevationResponse>("/v1/test-dataset", {
+      const response = await apiFetch<ElevationResponse>("/v1/srtm-india", {
         method: "POST",
         data: {
           locations,
