@@ -3,13 +3,13 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui";
 import { UploadIcon } from "@/components/icons";
 import { useAppStore } from "@/store/useAppStore";
+import { useStreamingTerrain } from "@/hooks/useStreamingTerrain";
 import { parseGpx } from "@/processors/gpx/parseGpx";
 import { computeBoundingBox } from "@/processors/gpx/computeBoundingBox";
 import { ProjectionSystem } from "@/processors/projection/coordinateTransform";
 import { generateTerrainGeometry } from "@/processors/terrain/generateTerrainGeometry";
 import { projectRouteToTerrain } from "@/processors/route/projectRouteToTerrain";
 import { exportStl } from "@/processors/mesh/exportStl";
-import { terrainService } from "@/services/terrain";
 import * as THREE from "three";
 import { toast } from "react-hot-toast";
 import { saveAs } from "file-saver";
@@ -28,14 +28,19 @@ export function ControlPanel() {
         setProcessing,
         loadGpx,
         setGeometries,
-        setElevationData,
         track,
         bbox,
         projection,
         terrainGeometry,
         routeGeometry,
-        elevationData
+        elevationGrid
     } = useAppStore();
+
+    const { data: streamingData, isLoading: isLoadingTerrain } = useStreamingTerrain({
+        bbox,
+        resolution: settings.resolution,
+        enabled: !!track && !!terrainGeometry
+    });
 
     useLayoutEffect(() => {
         if (!settingsRef.current) return;
@@ -76,36 +81,31 @@ export function ControlPanel() {
         if (!file) return;
 
         setProcessing(true);
-        const toastId = toast.loading("Processing GPX...");
+        const toastId = toast.loading("Parsing GPX...");
 
         try {
-            // 1. Parse GPX
             const text = await file.text();
             const parsedTrack = await parseGpx(text);
             const computedBbox = computeBoundingBox(parsedTrack.points, settings.padding);
             const proj = new ProjectionSystem(computedBbox.centerLat, computedBbox.centerLon);
 
-            // 2. Fetch Elevation
-            let currentElevation: Float32Array | null = null;
-            try {
-                toast.loading("Fetching terrain data...", { id: toastId });
-                const eleResponse = await terrainService.fetchElevation(computedBbox, settings.resolution);
-                currentElevation = new Float32Array(eleResponse.data);
-            } catch (err) {
-                console.warn("Elevation fetch failed, falling back to flat plane", err);
-                toast.error("Could not fetch terrain heights. Using flat plane.", { id: toastId });
-                // We don't throw here, we continue with flat geometry
-            }
-
-            // 3. Update Store Data
             loadGpx(parsedTrack, computedBbox, proj);
-            setElevationData(currentElevation);
 
-            // 4. Generate Meshes
-            rebuildGeometry(parsedTrack, computedBbox, proj, settings, currentElevation);
+            const minXY = proj.toCartesian({ lat: computedBbox.minLat, lon: computedBbox.minLon });
+            const maxXY = proj.toCartesian({ lat: computedBbox.maxLat, lon: computedBbox.maxLon });
 
-            toast.success("Ready for 3D View", { id: toastId });
+            const terrainGeo = generateTerrainGeometry(null, {
+                width: Math.abs(maxXY.x - minXY.x),
+                height: Math.abs(maxXY.y - minXY.y),
+                resolution: settings.resolution,
+                exaggeration: settings.exaggeration
+            });
+
+            const routeGeo = projectRouteToTerrain(parsedTrack.points, proj);
+            setGeometries(terrainGeo, routeGeo);
+
             navigate({ to: "/editor" });
+            toast.success("Track Loaded - Fetching terrain...", { id: toastId });
 
         } catch (err) {
             console.error(err);
@@ -116,33 +116,34 @@ export function ControlPanel() {
         }
     };
 
-    const rebuildGeometry = (
-        activeTrack = track,
-        activeBbox = bbox,
-        activeProj = projection,
-        activeSettings = settings,
-        activeElevation = elevationData
-    ) => {
-        if (!activeTrack || !activeBbox || !activeProj) return;
-
-        const minXY = activeProj.toCartesian({ lat: activeBbox.minLat, lon: activeBbox.minLon });
-        const maxXY = activeProj.toCartesian({ lat: activeBbox.maxLat, lon: activeBbox.maxLon });
-
-        const terrainGeo = generateTerrainGeometry(activeElevation, {
-            width: Math.abs(maxXY.x - minXY.x),
-            height: Math.abs(maxXY.y - minXY.y),
-            resolution: activeSettings.resolution,
-            exaggeration: activeSettings.exaggeration
-        });
-
-        const routeGeo = projectRouteToTerrain(activeTrack.points, activeProj);
-        setGeometries(terrainGeo, routeGeo);
-    };
-
     const handleUpdateSetting = (key: keyof typeof settings, value: number) => {
         updateSetting(key, value);
-        if (track) {
-            rebuildGeometry(track, bbox!, projection!, { ...settings, [key]: value }, elevationData);
+
+        if (track && bbox && projection) {
+            if (key === 'resolution') {
+                const minXY = projection.toCartesian({ lat: bbox.minLat, lon: bbox.minLon });
+                const maxXY = projection.toCartesian({ lat: bbox.maxLat, lon: bbox.maxLon });
+
+                const terrainGeo = generateTerrainGeometry(null, {
+                    width: Math.abs(maxXY.x - minXY.x),
+                    height: Math.abs(maxXY.y - minXY.y),
+                    resolution: value,
+                    exaggeration: settings.exaggeration
+                });
+
+                const routeGeo = projectRouteToTerrain(track.points, projection);
+                setGeometries(terrainGeo, routeGeo);
+            } else if (key === 'exaggeration' && terrainGeometry && elevationGrid) {
+                const posAttribute = terrainGeometry.attributes.position;
+
+                for (let i = 0; i < posAttribute.count; i++) {
+                    const height = elevationGrid.data[i] * value;
+                    posAttribute.setY(i, height);
+                }
+
+                posAttribute.needsUpdate = true;
+                terrainGeometry.computeVertexNormals();
+            }
         }
     };
 
@@ -156,6 +157,10 @@ export function ControlPanel() {
         saveAs(blob, "terrain-model.stl");
         toast.success("STL Exported");
     };
+
+    const progressPercent = elevationGrid
+        ? Math.round((elevationGrid.completedBatches / elevationGrid.totalBatches) * 100)
+        : 0;
 
     return (
         <div className="p-6 space-y-8">
@@ -194,6 +199,21 @@ export function ControlPanel() {
                         <p className="text-sm text-brand font-mono truncate">{track.name}</p>
                     </div>
                 )}
+
+                {isLoadingTerrain && (
+                    <div className="bg-brand/10 rounded-lg p-3 border border-brand/20">
+                        <div className="flex items-center justify-between mb-2">
+                            <p className="text-[10px] uppercase text-brand font-bold">Loading Terrain</p>
+                            <p className="text-xs text-brand font-mono">{progressPercent}%</p>
+                        </div>
+                        <div className="w-full bg-white/10 rounded-full h-1.5">
+                            <div
+                                className="bg-brand h-1.5 rounded-full transition-all duration-300"
+                                style={{ width: `${progressPercent}%` }}
+                            />
+                        </div>
+                    </div>
+                )}
             </div>
 
             <div
@@ -228,9 +248,10 @@ export function ControlPanel() {
                             <button
                                 key={res}
                                 onClick={() => handleUpdateSetting('resolution', res)}
+                                disabled={isLoadingTerrain}
                                 className={`
                                     py-2 text-xs font-mono rounded-lg border transition-all duration-200
-                                    active:scale-95
+                                    active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed
                                     ${settings.resolution === res
                                         ? 'bg-brand text-black border-brand font-bold shadow-[0_0_15px_rgba(253,224,71,0.2)]'
                                         : 'bg-white/5 text-text-secondary border-white/10 hover:border-white/20'}
@@ -245,7 +266,7 @@ export function ControlPanel() {
                     <Button
                         variant="primary"
                         className="w-full"
-                        disabled={!terrainGeometry}
+                        disabled={!terrainGeometry || isLoadingTerrain}
                         onClick={handleExport}
                     >
                         Download STL
