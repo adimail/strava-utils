@@ -1,25 +1,27 @@
 import * as THREE from "three";
 
-/**
- * Directly updates specific vertices in the BufferGeometry
- */
 export function updateTerrainIndices(
   geometry: THREE.BufferGeometry,
   indices: number[],
   elevations: Float32Array,
-  exaggeration: number
+  minElevation: number,
+  baseThickness: number
 ): void {
-  const posAttribute = geometry.attributes.position;
+  const pos = geometry.attributes.position;
+  const res = Math.sqrt(pos.count / 2); 
+  const bottomOffset = pos.count / 2;
+  const floorY = minElevation - baseThickness;
 
   for (let i = 0; i < indices.length; i++) {
-    const vertexIndex = indices[i];
-    const height = elevations[i];
-    
-    if (vertexIndex < posAttribute.count) {
-      posAttribute.setY(vertexIndex, height * exaggeration);
-    }
+    const idx = indices[i];
+    const h = elevations[i];
+    pos.setY(idx, h);
+  }
+
+  for (let i = 0; i < bottomOffset; i++) {
+    pos.setY(bottomOffset + i, floorY);
   }
   
-  posAttribute.needsUpdate = true;
+  pos.needsUpdate = true;
   geometry.computeVertexNormals();
 }

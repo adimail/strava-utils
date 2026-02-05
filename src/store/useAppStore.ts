@@ -19,7 +19,8 @@ interface AppState {
   terrainGeometry: THREE.BufferGeometry | null;
   routeGeometry: THREE.BufferGeometry | null;
   elevationGrid: ElevationGrid | null;
-  isTerrainReady: boolean; // New: Prevents rendering empty placeholders
+  isTerrainReady: boolean;
+  minElevation: number;
 
   settings: {
     exaggeration: number;
@@ -55,12 +56,13 @@ export const useAppStore = create<AppState>((set) => ({
   routeGeometry: null,
   elevationGrid: null,
   isTerrainReady: false,
+  minElevation: Infinity,
   
   settings: {
-    exaggeration: 1.5,
+    exaggeration: 50,
     resolution: 128,
     padding: 0.1,
-    baseHeight: 5,
+    baseHeight: 20,
   },
 
   isDrawerOpen: false,
@@ -74,7 +76,8 @@ export const useAppStore = create<AppState>((set) => ({
     terrainGeometry: null, 
     routeGeometry: null,
     elevationGrid: null,
-    isTerrainReady: false 
+    isTerrainReady: false,
+    minElevation: Infinity
   }),
 
   setGeometries: (terrainGeometry, routeGeometry) => set({ 
@@ -87,6 +90,7 @@ export const useAppStore = create<AppState>((set) => ({
 
   initializeElevationGrid: (resolution, totalChunks) => set({
     isTerrainReady: false,
+    minElevation: Infinity,
     elevationGrid: {
       data: new Float32Array(resolution * resolution),
       resolution,
@@ -98,16 +102,20 @@ export const useAppStore = create<AppState>((set) => ({
   updateElevationChunk: (indices, elevations) => set((state) => {
     if (!state.elevationGrid) return state;
     const grid = { ...state.elevationGrid };
+    let newMin = state.minElevation;
     
     indices.forEach((globalIdx, localIdx) => {
-      grid.data[globalIdx] = elevations[localIdx];
+      const val = elevations[localIdx];
+      grid.data[globalIdx] = val;
+      if (val < newMin) newMin = val;
     });
 
     grid.completedChunks += 1;
 
     return { 
       elevationGrid: grid,
-      isTerrainReady: true // First successful chunk makes terrain visible
+      minElevation: newMin,
+      isTerrainReady: true 
     };
   }),
 
@@ -116,6 +124,6 @@ export const useAppStore = create<AppState>((set) => ({
   triggerCameraReset: () => set((state) => ({ cameraResetVersion: state.cameraResetVersion + 1 })),
   reset: () => set({
     track: null, bbox: null, projection: null, terrainGeometry: null, routeGeometry: null,
-    elevationGrid: null, isTerrainReady: false, isDrawerOpen: false, cameraResetVersion: 0
+    elevationGrid: null, isTerrainReady: false, isDrawerOpen: false, cameraResetVersion: 0, minElevation: Infinity
   })
 }));

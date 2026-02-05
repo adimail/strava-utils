@@ -24,7 +24,6 @@ export function useStreamingTerrain({ bbox, resolution, enabled = true }: any) {
       const CHUNK_SIZE = 100;
       initializeElevationGrid(resolution, Math.ceil(totalPoints / CHUNK_SIZE));
       
-      // Generate sampling points based on UTM bounds
       const allPoints = [];
       const latStep = (bbox.maxLat - bbox.minLat) / (resolution - 1);
       const lonStep = (bbox.maxLon - bbox.minLon) / (resolution - 1);
@@ -37,7 +36,6 @@ export function useStreamingTerrain({ bbox, resolution, enabled = true }: any) {
         }
       }
 
-      // Fetching loop...
       const chunks = [];
       for (let i = 0; i < allPoints.length; i += CHUNK_SIZE) {
         chunks.push(allPoints.slice(i, i + CHUNK_SIZE));
@@ -46,17 +44,16 @@ export function useStreamingTerrain({ bbox, resolution, enabled = true }: any) {
       for (const chunk of chunks) {
         const result = await fetchElevationChunk(chunk);
         updateElevationChunk(result.indices, result.elevations);
-        updateTerrainIndices(terrainGeometry, result.indices, result.elevations, settings.exaggeration);
+        const currentMin = useAppStore.getState().minElevation;
+        updateTerrainIndices(terrainGeometry, result.indices, result.elevations, currentMin, settings.exaggeration);
       }
 
-      // FINAL STEP: Drape the route now that terrain is settled
       const grid = useAppStore.getState().elevationGrid;
       const drapedRoute = projectRouteToTerrain(
         track.points, 
         projection, 
         grid, 
-        bbox, 
-        settings.exaggeration
+        bbox
       );
       
       setGeometries(terrainGeometry, drapedRoute);
