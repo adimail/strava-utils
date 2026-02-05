@@ -50,14 +50,14 @@ export const useAppStore = create<AppState>((set) => ({
   setProcessing: (isProcessing) => set({ isProcessing }),
   loadGpx: (track, bbox, projection) => set({ 
     track, bbox, projection, terrainGeometry: null, routeGeometry: null, 
-    elevationGrid: null, isTerrainReady: false, minElevation: Infinity, hoveredPointIndex: null
+    elevationGrid: null, isTerrainReady: false, minElevation: track.stats.minEle, hoveredPointIndex: null
   }),
   setGeometries: (terrainGeometry, routeGeometry) => set({ terrainGeometry, routeGeometry }),
   updateSetting: (key, value) => set((state) => ({ settings: { ...state.settings, [key]: value } })),
-  initializeElevationGrid: (resolution, totalChunks) => set({
-    isTerrainReady: false, minElevation: Infinity,
-    elevationGrid: { data: new Float32Array(resolution * resolution), resolution, totalChunks, completedChunks: 0 }
-  }),
+  initializeElevationGrid: (resolution, totalChunks) => set((state) => ({
+    isTerrainReady: false,
+    elevationGrid: { data: new Float32Array(resolution * resolution).fill(state.minElevation), resolution, totalChunks, completedChunks: 0 }
+  })),
   updateElevationChunk: (indices, elevations) => set((state) => {
     if (!state.elevationGrid) return state;
     const grid = { ...state.elevationGrid };
@@ -65,7 +65,7 @@ export const useAppStore = create<AppState>((set) => ({
     indices.forEach((globalIdx, localIdx) => {
       const val = elevations[localIdx];
       grid.data[globalIdx] = val;
-      if (val < newMin) newMin = val;
+      if (val < newMin && val !== 0) newMin = val;
     });
     grid.completedChunks += 1;
     return { elevationGrid: grid, minElevation: newMin, isTerrainReady: true };

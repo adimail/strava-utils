@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { CheckIcon } from "../icons";
+import { Check } from "lucide-react";
 import { Spinner } from "./Spinner";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -63,7 +63,7 @@ export function Button({
       {...props}
     >
       {state === "loading" && <Spinner />}
-      {state === "success" && <CheckIcon size={14} />}
+      {state === "success" && <Check size={14} />}
       {state !== "loading" && state !== "success" && children}
     </button>
   );

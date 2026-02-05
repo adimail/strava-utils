@@ -8,7 +8,6 @@ export function updateTerrainIndices(
   baseThickness: number
 ): void {
   const pos = geometry.attributes.position;
-  const res = Math.sqrt(pos.count / 2); 
   const bottomOffset = pos.count / 2;
   const floorY = minElevation - baseThickness;
 

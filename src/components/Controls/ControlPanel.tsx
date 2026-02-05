@@ -64,14 +64,11 @@ export function ControlPanel() {
             const computedBbox = computeBoundingBox(parsedTrack.points, settings.padding);
             const proj = new ProjectionSystem(computedBbox.centerLat, computedBbox.centerLon);
             loadGpx(parsedTrack, computedBbox, proj);
-            const minXY = proj.toCartesian({ lat: computedBbox.minLat, lon: computedBbox.minLon });
-            const maxXY = proj.toCartesian({ lat: computedBbox.maxLat, lon: computedBbox.maxLon });
-            const terrainGeo = generateTerrainGeometry(null, {
-                width: Math.abs(maxXY.x - minXY.x),
-                height: Math.abs(maxXY.y - minXY.y),
+
+            const terrainGeo = generateTerrainGeometry(null, proj, computedBbox, {
                 resolution: settings.resolution,
                 baseThickness: settings.exaggeration,
-                minElevation: 0
+                minElevation: parsedTrack.stats.minEle
             });
             const routeGeo = projectRouteToTerrain(parsedTrack.points, proj, null, computedBbox);
             setGeometries(terrainGeo, routeGeo);
@@ -89,11 +86,7 @@ export function ControlPanel() {
         updateSetting(key, value);
         if (track && bbox && projection && terrainGeometry) {
             if (key === 'resolution') {
-                const minXY = projection.toCartesian({ lat: bbox.minLat, lon: bbox.minLon });
-                const maxXY = projection.toCartesian({ lat: bbox.maxLat, lon: bbox.maxLon });
-                const terrainGeo = generateTerrainGeometry(null, {
-                    width: Math.abs(maxXY.x - minXY.x),
-                    height: Math.abs(maxXY.y - minXY.y),
+                const terrainGeo = generateTerrainGeometry(null, projection, bbox, {
                     resolution: value,
                     baseThickness: settings.exaggeration,
                     minElevation: minElevation

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAppStore } from '@/store/useAppStore';
-import { fetchElevationChunk } from '@/services/terrain-streaming';
+import { fetchElevationChunkCartesian } from '@/services/terrain-streaming';
 import { updateTerrainIndices } from '@/processors/terrain/updateTerrainIndices';
 import { projectRouteToTerrain } from '@/processors/route/projectRouteToTerrain';
 
@@ -24,30 +24,39 @@ export function useStreamingTerrain({ bbox, resolution, enabled = true }: any) {
       const CHUNK_SIZE = 100;
       initializeElevationGrid(resolution, Math.ceil(totalPoints / CHUNK_SIZE));
       
-      const allPoints = [];
-      const latStep = (bbox.maxLat - bbox.minLat) / (resolution - 1);
-      const lonStep = (bbox.maxLon - bbox.minLon) / (resolution - 1);
-
-      for (let row = 0; row < resolution; row++) {
-        const lat = bbox.maxLat - (row * latStep);
-        for (let col = 0; col < resolution; col++) {
-          const lon = bbox.minLon + (col * lonStep);
-          allPoints.push({ lat, lng: lon, index: row * resolution + col });
-        }
+      // Generate chunk indices (not lat/lon points anymore)
+      const allIndices: number[] = [];
+      for (let i = 0; i < totalPoints; i++) {
+        allIndices.push(i);
       }
 
-      const chunks = [];
-      for (let i = 0; i < allPoints.length; i += CHUNK_SIZE) {
-        chunks.push(allPoints.slice(i, i + CHUNK_SIZE));
+      // Split into chunks of 100 indices
+      const chunks: number[][] = [];
+      for (let i = 0; i < allIndices.length; i += CHUNK_SIZE) {
+        chunks.push(allIndices.slice(i, i + CHUNK_SIZE));
       }
 
-      for (const chunk of chunks) {
-        const result = await fetchElevationChunk(chunk);
+      // Fetch each chunk using Cartesian-based method
+      for (const chunkIndices of chunks) {
+        const result = await fetchElevationChunkCartesian(
+          projection,
+          bbox,
+          resolution,
+          chunkIndices
+        );
+        
         updateElevationChunk(result.indices, result.elevations);
         const currentMin = useAppStore.getState().minElevation;
-        updateTerrainIndices(terrainGeometry, result.indices, result.elevations, currentMin, settings.exaggeration);
+        updateTerrainIndices(
+          terrainGeometry, 
+          result.indices, 
+          result.elevations, 
+          currentMin, 
+          settings.exaggeration
+        );
       }
 
+      // After all chunks loaded, drape the route
       const grid = useAppStore.getState().elevationGrid;
       const drapedRoute = projectRouteToTerrain(
         track.points, 

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { type InputHTMLAttributes, forwardRef, useId } from "react";
-import { CheckIcon } from "../icons";
+import { Check } from "lucide-react";
 
 interface CheckboxProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
@@ -37,7 +37,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
               error && "border-error bg-error-bg"
             )}
           >
-            <CheckIcon
+            <Check
               size={12}
               className="text-black transition-opacity duration-200"
             />

@@ -1,42 +1,75 @@
 import * as THREE from "three";
+import { ProjectionSystem } from "../projection/coordinateTransform";
+import { BoundingBox } from "../gpx/computeBoundingBox";
 
 export interface TerrainOptions {
-  width: number;
-  height: number;
   resolution: number;
   baseThickness: number;
   minElevation: number;
 }
 
+/**
+ * FIXED VERSION: Generates terrain grid in CARTESIAN space (meters)
+ * This ensures geographic accuracy - each grid point represents an exact
+ * location in meters, not evenly-spaced lat/lon which distorts under projection.
+ */
 export function generateTerrainGeometry(
   heightMap: Float32Array | null,
+  projection: ProjectionSystem,
+  bbox: BoundingBox,
   options: TerrainOptions
 ): THREE.BufferGeometry {
-  const { width, height, resolution, baseThickness, minElevation } = options;
+  const { resolution, baseThickness, minElevation } = options;
   const res = resolution;
   const floorY = (minElevation === Infinity ? 0 : minElevation) - baseThickness;
+
+  // Convert bbox corners to Cartesian to get actual meter dimensions
+  const topLeft = projection.toCartesian({ lat: bbox.maxLat, lon: bbox.minLon });
+  const topRight = projection.toCartesian({ lat: bbox.maxLat, lon: bbox.maxLon });
+  const bottomLeft = projection.toCartesian({ lat: bbox.minLat, lon: bbox.minLon });
+  const bottomRight = projection.toCartesian({ lat: bbox.minLat, lon: bbox.maxLon });
+
+  // Calculate actual width and height in meters
+  const widthMeters = Math.abs(topRight.x - topLeft.x);
+  const heightMeters = Math.abs(bottomLeft.y - topLeft.y);
+
+  // Grid origin (top-left corner in scene space)
+  const gridOriginX = topLeft.x;
+  const gridOriginZ = -topLeft.y; // Note: Z is negated
+
+  // Step size in meters (Cartesian space)
+  const stepX = widthMeters / (res - 1);
+  const stepZ = heightMeters / (res - 1);
 
   const vertices: number[] = [];
   const indices: number[] = [];
 
+  // Generate TOP surface - evenly spaced in CARTESIAN/METER space
   for (let row = 0; row < res; row++) {
     for (let col = 0; col < res; col++) {
-      const x = (col / (res - 1) - 0.5) * width;
-      const z = (row / (res - 1) - 0.5) * height;
+      // Position in scene space (meters from origin)
+      const x = gridOriginX + col * stepX;
+      const z = gridOriginZ + row * stepZ;
+      
+      // Get height from heightmap (if available)
       const h = heightMap ? heightMap[row * res + col] : (minElevation === Infinity ? 0 : minElevation);
+      
       vertices.push(x, h, z);
     }
   }
 
-  const bottomOffset = vertices.length / 3;
+  // Generate BOTTOM surface (base plate)
   for (let row = 0; row < res; row++) {
     for (let col = 0; col < res; col++) {
-      const x = (col / (res - 1) - 0.5) * width;
-      const z = (row / (res - 1) - 0.5) * height;
+      const x = gridOriginX + col * stepX;
+      const z = gridOriginZ + row * stepZ;
       vertices.push(x, floorY, z);
     }
   }
 
+  const bottomOffset = res * res;
+
+  // Top surface triangles
   for (let row = 0; row < res - 1; row++) {
     for (let col = 0; col < res - 1; col++) {
       const a = row * res + col;
@@ -48,6 +81,7 @@ export function generateTerrainGeometry(
     }
   }
 
+  // Bottom surface triangles (reversed winding)
   for (let row = 0; row < res - 1; row++) {
     for (let col = 0; col < res - 1; col++) {
       const a = bottomOffset + row * res + col;
@@ -59,6 +93,7 @@ export function generateTerrainGeometry(
     }
   }
 
+  // Helper to add side faces
   const addSide = (idx1: number[], idx2: number[]) => {
     for (let i = 0; i < idx1.length - 1; i++) {
       const a = idx1[i];
@@ -70,6 +105,7 @@ export function generateTerrainGeometry(
     }
   };
 
+  // Build side edge indices
   const topNorth = [], botNorth = [];
   const topSouth = [], botSouth = [];
   const topEast = [], botEast = [];
@@ -95,5 +131,6 @@ export function generateTerrainGeometry(
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  
   return geometry;
 }

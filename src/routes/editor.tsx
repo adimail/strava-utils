@@ -11,11 +11,6 @@ export const Route = createFileRoute("/editor")({
             <BottomControls />
             <InfoDrawer />
             <ElevationProfile />
-            <div className="absolute top-4 right-4 z-10 pointer-events-none">
-                <div className="px-3 py-1 bg-black/50 backdrop-blur-md rounded-full border border-white/10 text-[10px] font-mono text-white/60">
-                    EPSG:3857 PROJECTION
-                </div>
-            </div>
         </div>
     ),
 });
