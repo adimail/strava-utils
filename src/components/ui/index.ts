@@ -1,10 +1,7 @@
 export { Button } from "./Button";
 export { Card, CardDescription, CardTitle } from "./Card";
 export { Input } from "./Input";
-export { Textarea } from "./Textarea";
 export { Checkbox } from "./Checkbox";
 export { Spinner } from "./Spinner";
-export { Modal } from "./Modal";
 export { Skeleton } from "./Skeleton";
 export { TableSkeleton } from "./Skeleton";
-export * from "./Drawer";

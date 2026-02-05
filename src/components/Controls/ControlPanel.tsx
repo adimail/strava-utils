@@ -1,5 +1,5 @@
 import { useRef, useLayoutEffect } from "react";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui";
 import { UploadIcon } from "@/components/icons";
 import { useAppStore } from "@/store/useAppStore";
@@ -18,6 +18,7 @@ export function ControlPanel() {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const settingsRef = useRef<HTMLDivElement>(null);
     const location = useLocation();
+    const navigate = useNavigate();
     const isEditor = location.pathname === "/editor";
 
     const {
@@ -84,6 +85,8 @@ export function ControlPanel() {
             rebuildGeometry(parsedTrack, computedBbox, proj, settings);
 
             toast.success("GPX Loaded", { id: toastId });
+
+            navigate({ to: "/editor" });
         } catch (err) {
             toast.error("Failed to load GPX", { id: toastId });
         } finally {
