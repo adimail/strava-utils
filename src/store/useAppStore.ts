@@ -10,6 +10,7 @@ interface AppState {
   track: ParsedTrack | null;
   bbox: BoundingBox | null;
   projection: ProjectionSystem | null;
+  elevationData: Float32Array | null;
   
   // Geometry State (Refs)
   terrainGeometry: THREE.BufferGeometry | null;
@@ -24,11 +25,23 @@ interface AppState {
     mapboxToken: string;
   };
 
+  // View State
+  isDrawerOpen: boolean;
+  isCameraLocked: boolean;
+  cameraResetVersion: number; // Increment to trigger reset
+
   // Actions
   setProcessing: (val: boolean) => void;
   loadGpx: (track: ParsedTrack, bbox: BoundingBox, proj: ProjectionSystem) => void;
+  setElevationData: (data: Float32Array | null) => void;
   setGeometries: (terrain: THREE.BufferGeometry, route: THREE.BufferGeometry) => void;
   updateSetting: <K extends keyof AppState['settings']>(key: K, value: AppState['settings'][K]) => void;
+  
+  // View Actions
+  toggleDrawer: (isOpen?: boolean) => void;
+  setCameraLocked: (isLocked: boolean) => void;
+  triggerCameraReset: () => void;
+  
   reset: () => void;
 }
 
@@ -37,16 +50,21 @@ export const useAppStore = create<AppState>((set) => ({
   track: null,
   bbox: null,
   projection: null,
+  elevationData: null,
   terrainGeometry: null,
   routeGeometry: null,
   
   settings: {
     exaggeration: 1.5,
-    resolution: 128, // Low res default for speed
+    resolution: 128,
     padding: 0.1,
     baseHeight: 5,
-    mapboxToken: "", // User must provide
+    mapboxToken: "",
   },
+
+  isDrawerOpen: false,
+  isCameraLocked: false,
+  cameraResetVersion: 0,
 
   setProcessing: (isProcessing) => set({ isProcessing }),
   
@@ -54,10 +72,12 @@ export const useAppStore = create<AppState>((set) => ({
     track, 
     bbox, 
     projection,
-    // Clear old geometries on new file load
     terrainGeometry: null, 
-    routeGeometry: null 
+    routeGeometry: null,
+    elevationData: null
   }),
+
+  setElevationData: (data) => set({ elevationData: data }),
 
   setGeometries: (terrainGeometry, routeGeometry) => set({ 
     terrainGeometry, 
@@ -68,11 +88,24 @@ export const useAppStore = create<AppState>((set) => ({
     settings: { ...state.settings, [key]: value }
   })),
 
+  toggleDrawer: (isOpen) => set((state) => ({ 
+    isDrawerOpen: isOpen ?? !state.isDrawerOpen 
+  })),
+
+  setCameraLocked: (isLocked) => set({ isCameraLocked: isLocked }),
+
+  triggerCameraReset: () => set((state) => ({ 
+    cameraResetVersion: state.cameraResetVersion + 1 
+  })),
+
   reset: () => set({
     track: null,
     bbox: null,
     projection: null,
     terrainGeometry: null,
     routeGeometry: null,
+    elevationData: null,
+    isDrawerOpen: false,
+    cameraResetVersion: 0
   })
 }));

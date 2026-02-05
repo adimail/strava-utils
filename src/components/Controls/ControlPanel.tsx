@@ -9,6 +9,7 @@ import { ProjectionSystem } from "@/processors/projection/coordinateTransform";
 import { generateTerrainGeometry } from "@/processors/terrain/generateTerrainGeometry";
 import { projectRouteToTerrain } from "@/processors/route/projectRouteToTerrain";
 import { exportStl } from "@/processors/mesh/exportStl";
+import { terrainService } from "@/services/terrain";
 import * as THREE from "three";
 import { toast } from "react-hot-toast";
 import { saveAs } from "file-saver";
@@ -27,11 +28,13 @@ export function ControlPanel() {
         setProcessing,
         loadGpx,
         setGeometries,
+        setElevationData,
         track,
         bbox,
         projection,
         terrainGeometry,
-        routeGeometry
+        routeGeometry,
+        elevationData
     } = useAppStore();
 
     useLayoutEffect(() => {
@@ -73,22 +76,40 @@ export function ControlPanel() {
         if (!file) return;
 
         setProcessing(true);
-        const toastId = toast.loading("Parsing GPX...");
+        const toastId = toast.loading("Processing GPX...");
 
         try {
+            // 1. Parse GPX
             const text = await file.text();
             const parsedTrack = await parseGpx(text);
             const computedBbox = computeBoundingBox(parsedTrack.points, settings.padding);
             const proj = new ProjectionSystem(computedBbox.centerLat, computedBbox.centerLon);
 
+            // 2. Fetch Elevation
+            let currentElevation: Float32Array | null = null;
+            try {
+                toast.loading("Fetching terrain data...", { id: toastId });
+                const eleResponse = await terrainService.fetchElevation(computedBbox, settings.resolution);
+                currentElevation = new Float32Array(eleResponse.data);
+            } catch (err) {
+                console.warn("Elevation fetch failed, falling back to flat plane", err);
+                toast.error("Could not fetch terrain heights. Using flat plane.", { id: toastId });
+                // We don't throw here, we continue with flat geometry
+            }
+
+            // 3. Update Store Data
             loadGpx(parsedTrack, computedBbox, proj);
-            rebuildGeometry(parsedTrack, computedBbox, proj, settings);
+            setElevationData(currentElevation);
 
-            toast.success("GPX Loaded", { id: toastId });
+            // 4. Generate Meshes
+            rebuildGeometry(parsedTrack, computedBbox, proj, settings, currentElevation);
 
+            toast.success("Ready for 3D View", { id: toastId });
             navigate({ to: "/editor" });
+
         } catch (err) {
-            toast.error("Failed to load GPX", { id: toastId });
+            console.error(err);
+            toast.error("Failed to process file", { id: toastId });
         } finally {
             setProcessing(false);
             if (fileInputRef.current) fileInputRef.current.value = "";
@@ -99,14 +120,15 @@ export function ControlPanel() {
         activeTrack = track,
         activeBbox = bbox,
         activeProj = projection,
-        activeSettings = settings
+        activeSettings = settings,
+        activeElevation = elevationData
     ) => {
         if (!activeTrack || !activeBbox || !activeProj) return;
 
         const minXY = activeProj.toCartesian({ lat: activeBbox.minLat, lon: activeBbox.minLon });
         const maxXY = activeProj.toCartesian({ lat: activeBbox.maxLat, lon: activeBbox.maxLon });
 
-        const terrainGeo = generateTerrainGeometry(null, {
+        const terrainGeo = generateTerrainGeometry(activeElevation, {
             width: Math.abs(maxXY.x - minXY.x),
             height: Math.abs(maxXY.y - minXY.y),
             resolution: activeSettings.resolution,
@@ -120,7 +142,7 @@ export function ControlPanel() {
     const handleUpdateSetting = (key: keyof typeof settings, value: number) => {
         updateSetting(key, value);
         if (track) {
-            rebuildGeometry(track, bbox!, projection!, { ...settings, [key]: value });
+            rebuildGeometry(track, bbox!, projection!, { ...settings, [key]: value }, elevationData);
         }
     };
 
