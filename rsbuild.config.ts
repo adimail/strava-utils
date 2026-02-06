@@ -6,12 +6,12 @@ import { pluginCssMinimizer } from "@rsbuild/plugin-css-minimizer";
 export default defineConfig({
   plugins: [pluginReact(), pluginCssMinimizer()],
   html: {
-    title: "react-boilerplate",
+    title: "StravaMap3D",
     meta: {
       description: "Boilerplate for React applications",
     },
     // appIcon: {
-    //   name: "react-boilerplate",
+    //   name: "StravaMap3D",
     //   filename: "public/site.webmanifest",
     //   icons: [
     //     {
@@ -40,7 +40,7 @@ export default defineConfig({
       plugins: [
         tanstackRouter({
           target: "react",
-          autoCodeSplitting: true,
+          autoCodeSplitting: false,
         }),
       ],
     },
@@ -53,9 +53,10 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:5150",
+        target: "http://127.0.0.1:5000",
         changeOrigin: true,
         secure: false,
+        pathRewrite: { "^/api": "" },
       },
     },
   },

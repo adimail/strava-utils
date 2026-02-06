@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { CheckIcon } from "../icons";
+import { Check } from "lucide-react";
 import { Spinner } from "./Spinner";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -26,7 +26,7 @@ export function Button({
   const isDisabled = disabled || state === "disabled" || state === "loading";
 
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-all duration-150 focus:outline-none cursor-pointer";
+    "inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-all duration-150 active:scale-[0.97] focus:outline-none cursor-pointer select-none";
 
   const sizes: Record<ButtonSize, string> = {
     sm: "h-9 px-3 text-xs",
@@ -35,7 +35,7 @@ export function Button({
   };
 
   const variants: Record<ButtonVariant, string> = {
-    primary: "bg-brand text-black hover:bg-brand/70",
+    primary: "bg-brand text-black hover:bg-brand/80 shadow-sm",
     secondary: "bg-white/5 text-white border border-white/10 hover:bg-white/10",
     ghost: "bg-transparent text-brand hover:bg-brand/10",
     danger: "bg-error text-error-foreground hover:bg-error/70",
@@ -44,9 +44,9 @@ export function Button({
   const states: Record<ButtonState, string> = {
     default: "",
     loading: "cursor-wait opacity-80",
-    success: "bg-success text-success-foreground hover:bg-success/70",
-    error: "bg-error text-error-foreground hover:bg-error/70",
-    disabled: "bg-muted text-white/40 border border-border cursor-not-allowed",
+    success: "bg-success text-success-foreground",
+    error: "bg-error text-error-foreground",
+    disabled: "bg-muted text-white/40 border border-border cursor-not-allowed opacity-50",
   };
 
   return (
@@ -57,13 +57,13 @@ export function Button({
         sizes[size],
         variants[variant],
         states[state],
-        isDisabled && "pointer-events-none",
+        isDisabled && "pointer-events-none active:scale-100",
         className,
       )}
       {...props}
     >
       {state === "loading" && <Spinner />}
-      {state === "success" && <CheckIcon size={14} />}
+      {state === "success" && <Check size={14} />}
       {state !== "loading" && state !== "success" && children}
     </button>
   );
