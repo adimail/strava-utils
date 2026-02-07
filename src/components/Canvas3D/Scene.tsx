@@ -4,14 +4,15 @@ import { TerrainMesh } from "./TerrainMesh";
 import { RouteMesh } from "./RouteMesh";
 import { CameraController } from "./CameraController";
 import { RouteMarker } from "./RouteMarker";
+import { MapLayers } from "./MapLayers";
 
 export function Scene() {
     return (
         <Canvas
-            camera={{ position: [0, 1000, 1000], fov: 45, far: 50000 }}
+            camera={{ position: [0, 2000, 2000], fov: 45, far: 200000 }}
             shadows
         >
-            <CameraController />
+            {/* <CameraController /> */}
 
             <ambientLight intensity={0.4} />
             <directionalLight
@@ -34,6 +35,7 @@ export function Scene() {
             <color attach="background" args={['#0a0a0a']} />
 
             <TerrainMesh />
+            <MapLayers />
             <RouteMesh />
             <RouteMarker />
 

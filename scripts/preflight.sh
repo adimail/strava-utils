@@ -118,7 +118,6 @@ done
 # Check required directories
 required_dirs=(
     "data/osm"
-    "data/cache"
     "opentopodata/data"
     "src"
     "public"
@@ -184,15 +183,6 @@ if [ -f "opentopodata/config.yaml" ]; then
     fi
 else
     check_fail "opentopodata/config.yaml is missing"
-fi
-
-# Check tegola config
-if [ -f "services/tile-server/config.toml" ]; then
-    if grep -q "basepath = \"/cache\"" services/tile-server/config.toml 2>/dev/null; then
-        check_pass "Tegola cache path is configured correctly"
-    else
-        check_warn "Tegola cache path may not be configured optimally"
-    fi
 fi
 
 # Check import script

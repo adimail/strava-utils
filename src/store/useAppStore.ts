@@ -11,6 +11,20 @@ interface ElevationGrid {
   completedChunks: number;
 }
 
+interface MapGeometries {
+  roads: THREE.BufferGeometry | null;
+  water: THREE.BufferGeometry | null;
+  landuse: THREE.BufferGeometry | null;
+  buildings: THREE.BufferGeometry | null;
+  pois: THREE.BufferGeometry | null;
+}
+
+interface MapLabel {
+  text: string;
+  position: { x: number; y: number; z: number };
+  type: 'road' | 'place' | 'poi';
+}
+
 interface AppState {
   isProcessing: boolean;
   track: ParsedTrack | null;
@@ -18,6 +32,15 @@ interface AppState {
   projection: ProjectionSystem | null;
   terrainGeometry: THREE.BufferGeometry | null;
   routeGeometry: THREE.BufferGeometry | null;
+  mapGeometries: MapGeometries;
+  mapLabels: MapLabel[];
+  showMapLayers: { 
+    roads: boolean; 
+    water: boolean; 
+    landuse: boolean; 
+    buildings: boolean; 
+    pois: boolean; 
+  };
   elevationGrid: ElevationGrid | null;
   isTerrainReady: boolean;
   minElevation: number;
@@ -26,10 +49,12 @@ interface AppState {
   isCameraLocked: boolean;
   cameraResetVersion: number;
   hoveredPointIndex: number | null;
-
   setProcessing: (val: boolean) => void;
   loadGpx: (track: ParsedTrack, bbox: BoundingBox, proj: ProjectionSystem) => void;
   setGeometries: (terrain: THREE.BufferGeometry, route: THREE.BufferGeometry) => void;
+  setMapGeometries: (geoms: Partial<MapGeometries>) => void;
+  setMapLabels: (labels: MapLabel[]) => void;
+  toggleMapLayer: (layer: keyof AppState['showMapLayers']) => void;
   updateSetting: <K extends keyof AppState['settings']>(key: K, value: AppState['settings'][K]) => void;
   initializeElevationGrid: (resolution: number, totalChunks: number) => void;
   updateElevationChunk: (indices: number[], elevations: Float32Array) => void;
@@ -41,18 +66,36 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  isProcessing: false, track: null, bbox: null, projection: null, terrainGeometry: null,
-  routeGeometry: null, elevationGrid: null, isTerrainReady: false, minElevation: Infinity,
+  isProcessing: false,
+  track: null,
+  bbox: null,
+  projection: null,
+  terrainGeometry: null,
+  routeGeometry: null,
+  elevationGrid: null,
+  isTerrainReady: false,
+  minElevation: Infinity,
+  mapGeometries: { roads: null, water: null, landuse: null, buildings: null, pois: null },
+  mapLabels: [],
+  showMapLayers: { roads: true, water: true, landuse: true, buildings: true, pois: true },
   settings: { exaggeration: 50, resolution: 128, padding: 0.1, baseHeight: 20 },
-  isDrawerOpen: false, isCameraLocked: false, cameraResetVersion: 0,
+  isDrawerOpen: false,
+  isCameraLocked: false,
+  cameraResetVersion: 0,
   hoveredPointIndex: null,
-
   setProcessing: (isProcessing) => set({ isProcessing }),
   loadGpx: (track, bbox, projection) => set({ 
     track, bbox, projection, terrainGeometry: null, routeGeometry: null, 
-    elevationGrid: null, isTerrainReady: false, minElevation: track.stats.minEle, hoveredPointIndex: null
+    elevationGrid: null, isTerrainReady: false, minElevation: track.stats.minEle, 
+    hoveredPointIndex: null, mapGeometries: { roads: null, water: null, landuse: null, buildings: null, pois: null },
+    mapLabels: []
   }),
   setGeometries: (terrainGeometry, routeGeometry) => set({ terrainGeometry, routeGeometry }),
+  setMapGeometries: (geoms) => set((state) => ({ mapGeometries: { ...state.mapGeometries, ...geoms } })),
+  setMapLabels: (mapLabels) => set({ mapLabels }),
+  toggleMapLayer: (layer) => set((state) => ({ 
+    showMapLayers: { ...state.showMapLayers, [layer]: !state.showMapLayers[layer] } 
+  })),
   updateSetting: (key, value) => set((state) => ({ settings: { ...state.settings, [key]: value } })),
   initializeElevationGrid: (resolution, totalChunks) => set((state) => ({
     isTerrainReady: false,
@@ -77,6 +120,8 @@ export const useAppStore = create<AppState>((set) => ({
   reset: () => set({
     track: null, bbox: null, projection: null, terrainGeometry: null, routeGeometry: null,
     elevationGrid: null, isTerrainReady: false, isDrawerOpen: false, cameraResetVersion: 0, 
-    minElevation: Infinity, hoveredPointIndex: null
+    minElevation: Infinity, hoveredPointIndex: null, 
+    mapGeometries: { roads: null, water: null, landuse: null, buildings: null, pois: null },
+    mapLabels: []
   })
 }));

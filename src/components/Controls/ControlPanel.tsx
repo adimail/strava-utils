@@ -1,6 +1,6 @@
 import { useRef, useLayoutEffect } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Button } from "@/components/ui";
+import { Button, Checkbox } from "@/components/ui";
 import { Upload } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useStreamingTerrain } from "@/hooks/useStreamingTerrain";
@@ -35,10 +35,12 @@ export function ControlPanel() {
         terrainGeometry,
         routeGeometry,
         elevationGrid,
-        minElevation
+        minElevation,
+        showMapLayers,
+        toggleMapLayer
     } = useAppStore();
 
-    const { data: streamingData, isLoading: isLoadingTerrain } = useStreamingTerrain({
+    const { isLoading: isLoadingTerrain } = useStreamingTerrain({
         bbox,
         resolution: settings.resolution,
         enabled: !!track && !!terrainGeometry
@@ -64,7 +66,6 @@ export function ControlPanel() {
             const computedBbox = computeBoundingBox(parsedTrack.points, settings.padding);
             const proj = new ProjectionSystem(computedBbox.centerLat, computedBbox.centerLon);
             loadGpx(parsedTrack, computedBbox, proj);
-
             const terrainGeo = generateTerrainGeometry(null, proj, computedBbox, {
                 resolution: settings.resolution,
                 baseThickness: settings.exaggeration,
@@ -138,6 +139,18 @@ export function ControlPanel() {
                         ))}
                     </div>
                 </div>
+
+                <div className="pt-6 border-t border-white/5 space-y-4">
+                    <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest mb-4">Map Overlays</h3>
+                    <div className="space-y-3">
+                        <Checkbox label="Transportation / Roads" checked={showMapLayers.roads} onChange={() => toggleMapLayer('roads')} />
+                        <Checkbox label="Water Bodies" checked={showMapLayers.water} onChange={() => toggleMapLayer('water')} />
+                        <Checkbox label="Landuse / Forests" checked={showMapLayers.landuse} onChange={() => toggleMapLayer('landuse')} />
+                        <Checkbox label="Buildings" checked={showMapLayers.buildings} onChange={() => toggleMapLayer('buildings')} />
+                        <Checkbox label="Points of Interest" checked={showMapLayers.pois} onChange={() => toggleMapLayer('pois')} />
+                    </div>
+                </div>
+
                 <div className="pt-6 border-t border-white/5"><Button variant="primary" className="w-full" disabled={!terrainGeometry || isLoadingTerrain} onClick={handleExport}>Download STL</Button></div>
             </div>
         </div>

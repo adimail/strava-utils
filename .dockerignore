@@ -56,6 +56,9 @@ Thumbs.db
 services/
 opentopodata/
 
+# Data directories (not needed in frontend container)
+data/
+
 # Public assets are needed, so don't ignore:
 # !public/
 

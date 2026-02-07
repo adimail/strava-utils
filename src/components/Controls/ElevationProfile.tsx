@@ -41,7 +41,7 @@ export function ElevationProfile() {
 
     return (
         <div
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 w-full max-w-2xl px-6 z-40"
+            className="fixed bottom-24 right-0 w-full max-w-2xl px-6 z-40"
             onMouseLeave={() => setHoveredPointIndex(null)}
         >
             <div

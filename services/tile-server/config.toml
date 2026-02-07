@@ -4,33 +4,36 @@ port = ":8080"
 [webserver.headers]
 Access-Control-Allow-Origin = "*"
 Access-Control-Allow-Methods = "GET, OPTIONS"
+Cache-Control = "s-maxage=3600"
 
 [cache]
-type = "file"
-basepath = "/cache"
-max_zoom = 20
+type = "redis"
+address = "${REDIS_HOST}"
+password = "${REDIS_PASSWORD}"
+ttl = 10
+max_zoom = 18
+ssl = "${TEGOLA_REDIS_SSL}"
+db = 1
 
 [[providers]]
 name = "osm"
-type = "postgis"
-uri = "postgres://osm:osm@osm-db:5432/osm?sslmode=disable"
-srid = 3857
+type = "mvt_postgis"
+uri = "postgres://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${TEGOLA_POSTGIS_SSL}"
+srid = 4326
 max_connections = 50
 
 # Roads and highways
 [[providers.layers]]
 name = "transportation"
-geometry_fieldname = "way"
-id_fieldname = "osm_id"
+geometry_fieldname = "wkb_geometry"
 geometry_type = "LineString"
+id_fieldname = "osm_id"
 sql = """
   SELECT
+    ST_AsMVTGeom(way, !BBOX!) AS wkb_geometry,
     osm_id,
-    way,
     highway,
     name,
-    surface,
-    lanes,
     ref
   FROM planet_osm_line
   WHERE highway IN ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'track', 'path')
@@ -40,13 +43,13 @@ sql = """
 # Water bodies
 [[providers.layers]]
 name = "water"
-geometry_fieldname = "way"
-id_fieldname = "osm_id"
+geometry_fieldname = "wkb_geometry"
 geometry_type = "Polygon"
+id_fieldname = "osm_id"
 sql = """
   SELECT
+    ST_AsMVTGeom(way, !BBOX!) AS wkb_geometry,
     osm_id,
-    way,
     waterway,
     "natural",
     name
@@ -58,13 +61,13 @@ sql = """
 # Landuse (forests, parks, etc.)
 [[providers.layers]]
 name = "landuse"
-geometry_fieldname = "way"
-id_fieldname = "osm_id"
+geometry_fieldname = "wkb_geometry"
 geometry_type = "Polygon"
+id_fieldname = "osm_id"
 sql = """
   SELECT
+    ST_AsMVTGeom(way, !BBOX!) AS wkb_geometry,
     osm_id,
-    way,
     landuse,
     "natural",
     leisure,
@@ -81,17 +84,15 @@ sql = """
 # Buildings
 [[providers.layers]]
 name = "buildings"
-geometry_fieldname = "way"
-id_fieldname = "osm_id"
+geometry_fieldname = "wkb_geometry"
 geometry_type = "Polygon"
+id_fieldname = "osm_id"
 sql = """
   SELECT
+    ST_AsMVTGeom(way, !BBOX!) AS wkb_geometry,
     osm_id,
-    way,
     building,
-    name,
-    "building:levels",
-    height
+    name
   FROM planet_osm_polygon
   WHERE building IS NOT NULL
     AND way && !BBOX!
@@ -100,16 +101,15 @@ sql = """
 # Points of interest
 [[providers.layers]]
 name = "pois"
-geometry_fieldname = "way"
-id_fieldname = "osm_id"
+geometry_fieldname = "wkb_geometry"
 geometry_type = "Point"
+id_fieldname = "osm_id"
 sql = """
   SELECT
+    ST_AsMVTGeom(way, !BBOX!) AS wkb_geometry,
     osm_id,
-    way,
     "natural",
     name,
-    ele,
     amenity,
     tourism
   FROM planet_osm_point

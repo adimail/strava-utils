@@ -1,7 +1,23 @@
 services:
-  # 1. Database
+  # 1. Redis Cache
+  redis:
+    image: redis:latest
+    container_name: tegola-redis
+    profiles: ["dev", "prod"]
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # 2. Database
   osm-db:
-    image: postgis/postgis:15-3.3
+    image: postgis/postgis:13-3.1-alpine
     container_name: osm-postgres
     profiles: ["dev", "prod"]
     environment:
@@ -21,7 +37,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # 2. Tile Server
+  # 3. Tile Server
   tegola:
     image: gospatial/tegola:v0.21.2
     container_name: tegola-server
@@ -30,18 +46,28 @@ services:
       - "8080:8080"
     volumes:
       - ./services/tile-server/config.toml:/config/config.toml
-      - ./data/cache:/cache
     command: serve --config /config/config.toml
     depends_on:
+      redis:
+        condition: service_healthy
       osm-db:
         condition: service_healthy
     environment:
       - TEGOLA_SQL_DEBUG=EXECUTE_SQL
+      - DB_HOST=osm-db
+      - DB_PORT=5432
+      - DB_NAME=osm
+      - DB_USER=osm
+      - DB_PASSWORD=${OSM_DB_PASSWORD:-osm}
+      - TEGOLA_POSTGIS_SSL=disable
+      - TEGOLA_REDIS_SSL=false
+      - REDIS_HOST=redis:6379
+      - REDIS_PASSWORD=
     networks:
       - app-network
     restart: unless-stopped
 
-  # 3. Elevation API
+  # 4. Elevation API
   opentopodata:
     build:
       context: ./opentopodata
@@ -62,7 +88,7 @@ services:
       timeout: 10s
       retries: 3
 
-  # 4. Frontend (Production Only)
+  # 5. Frontend (Production Only)
   frontend:
     build:
       context: .
