@@ -29,3 +29,7 @@ dist/
 .env.development.local
 .env.production.local
 .env.test.local
+
+# terrain
+*.pbf
+data/cache/*

@@ -1,0 +1,73 @@
+services:
+  # 1. Database
+  osm-db:
+    image: postgis/postgis:15-3.3
+    container_name: osm-postgres
+    profiles: ["dev", "prod"]
+    environment:
+      POSTGRES_DB: osm
+      POSTGRES_USER: osm
+      POSTGRES_PASSWORD: osm
+    ports:
+      - "5433:5432"
+    volumes:
+      - osm-pgdata:/var/lib/postgresql/data
+    shm_size: 1gb
+    networks:
+      - app-network
+
+  # 2. Tile Server
+  tegola:
+    image: gospatial/tegola:latest
+    container_name: tegola-server
+    profiles: ["dev", "prod"]
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./services/tile-server/config.toml:/config/config.toml
+      - ./data/cache:/tmp/tegola-cache
+    command: serve --config /config/config.toml
+    depends_on:
+      - osm-db
+    environment:
+      - TEGOLA_SQL_DEBUG=EXECUTE_SQL
+    networks:
+      - app-network
+
+  # 3. Elevation API
+  opentopodata:
+    build:
+      context: ./opentopodata
+      dockerfile: docker/apple-silicon.Dockerfile
+    container_name: opentopodata
+    profiles: ["dev", "prod"]
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./opentopodata/data:/app/data
+      - ./opentopodata/config.yaml:/app/config.yaml
+    restart: always
+    networks:
+      - app-network
+
+  # 4. Frontend (Production Only)
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: terrain-gen-ui
+    profiles: ["prod"]
+    ports:
+      - "3000:80"
+    depends_on:
+      - opentopodata
+      - tegola
+    networks:
+      - app-network
+
+volumes:
+  osm-pgdata:
+
+networks:
+  app-network:
+    driver: bridge

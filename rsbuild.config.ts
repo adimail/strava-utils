@@ -52,11 +52,19 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // Dev Mode: Proxy to Docker services exposed on localhost
+      // API Proxy: localhost:3000/api/v1 -> localhost:5000/v1
       "/api": {
-        target: "http://127.0.0.1:5000",
+        target: "http://localhost:5000",
         changeOrigin: true,
         secure: false,
         pathRewrite: { "^/api": "" },
+      },
+      // Tiles Proxy: localhost:3000/maps/... -> localhost:8080/maps/...
+      "/maps": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+        secure: false,
       },
     },
   },
