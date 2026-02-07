@@ -19,7 +19,7 @@ db = 1
 name = "osm"
 type = "mvt_postgis"
 uri = "postgres://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${TEGOLA_POSTGIS_SSL}"
-srid = 4326
+srid = 3857
 max_connections = 50
 
 # Roads and highways
