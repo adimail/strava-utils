@@ -7,7 +7,7 @@ Access-Control-Allow-Methods = "GET, OPTIONS"
 
 [cache]
 type = "file"
-basepath = "/tmp/tegola-cache"
+basepath = "/cache"
 max_zoom = 20
 
 [[providers]]
