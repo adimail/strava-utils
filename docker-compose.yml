@@ -23,7 +23,7 @@ services:
 
   # 2. Tile Server
   tegola:
-    image: gospatial/tegola:latest
+    image: gospatial/tegola:v0.21.2
     container_name: tegola-server
     profiles: ["dev", "prod"]
     ports:
@@ -34,7 +34,7 @@ services:
     command: serve --config /config/config.toml
     depends_on:
       osm-db:
-        condition: service_healthy  # Wait for PostgreSQL to be ready
+        condition: service_healthy
     environment:
       - TEGOLA_SQL_DEBUG=EXECUTE_SQL
     networks:

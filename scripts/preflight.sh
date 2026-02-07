@@ -221,10 +221,10 @@ AVAILABLE_SPACE=$(df -h . | awk 'NR==2 {print $4}')
 check_info "Available disk space: $AVAILABLE_SPACE"
 
 # Warn if running containers exist
-RUNNING_CONTAINERS=$(docker ps --filter "name=osm-postgres\|tegola-server\|opentopodata\|terrain-gen-ui" --format "{{.Names}}" 2>/dev/null | wc -l)
+RUNNING_CONTAINERS=$(docker ps --filter "name=osm-postgres\|tegola-server\|opentopodata\|strava-utils-ui" --format "{{.Names}}" 2>/dev/null | wc -l)
 if [ "$RUNNING_CONTAINERS" -gt 0 ]; then
     check_warn "$RUNNING_CONTAINERS related container(s) already running"
-    docker ps --filter "name=osm-postgres\|tegola-server\|opentopodata\|terrain-gen-ui" --format "table {{.Names}}\t{{.Status}}" 2>/dev/null | tail -n +2 | while read line; do
+    docker ps --filter "name=osm-postgres\|tegola-server\|opentopodata\|strava-utils-ui" --format "table {{.Names}}\t{{.Status}}" 2>/dev/null | tail -n +2 | while read line; do
         check_info "  $line"
     done
 fi
@@ -255,7 +255,7 @@ check_port 3000 "Frontend"
 print_header "Docker Network"
 
 if docker network ls 2>/dev/null | grep -q "strava-utils_app-network"; then
-    check_pass "Docker network 'terrain-gen-ui_app-network' exists"
+    check_pass "Docker network 'strava-utils_app-network' exists"
 else
     check_info "Docker network will be created on first run"
 fi
