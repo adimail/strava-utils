@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"math"
 	"net/http"
 	"os"
 	"time"
@@ -12,6 +14,7 @@ import (
 
 type ElevationClient struct {
 	BaseURL string
+	Dataset string
 	HTTP    *http.Client
 }
 
@@ -20,8 +23,13 @@ func NewElevationClient() *ElevationClient {
 	if url == "" {
 		url = "http://opentopodata:5000"
 	}
+	dataset := os.Getenv("ELEVATION_DATASET")
+	if dataset == "" {
+		dataset = "srtm-india"
+	}
 	return &ElevationClient{
 		BaseURL: url,
+		Dataset: dataset,
 		HTTP: &http.Client{
 			Timeout: 30 * time.Second,
 			Transport: &http.Transport{
@@ -40,6 +48,7 @@ type ElevationResponse struct {
 	Results []struct {
 		Elevation *float64 `json:"elevation"`
 	} `json:"results"`
+	Error string `json:"error,omitempty"`
 }
 
 func (c *ElevationClient) HealthCheck(ctx context.Context) error {
@@ -72,7 +81,13 @@ func (c *ElevationClient) GetElevations(ctx context.Context, points [][2]float64
 		if err == nil {
 			return elevs, nil
 		}
-		// Exponential backoff
+
+		// Don't retry on client errors (4xx) except maybe 429
+		if errStr := err.Error(); len(errStr) >= 9 && errStr[:9] == "api error" {
+			// If it's a 400/404/etc, failing 3 times won't help. Return immediately.
+			return nil, err
+		}
+
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
@@ -85,6 +100,9 @@ func (c *ElevationClient) GetElevations(ctx context.Context, points [][2]float64
 func (c *ElevationClient) doGetElevations(ctx context.Context, points [][2]float64) ([]float64, error) {
 	locs := bytes.NewBuffer(make([]byte, 0, len(points)*20))
 	for i, p := range points {
+		if math.IsNaN(p[0]) || math.IsNaN(p[1]) || math.IsInf(p[0], 0) || math.IsInf(p[1], 0) {
+			return nil, fmt.Errorf("invalid coordinate at index %d: %v", i, p)
+		}
 		if i > 0 {
 			locs.WriteString("|")
 		}
@@ -97,7 +115,8 @@ func (c *ElevationClient) doGetElevations(ctx context.Context, points [][2]float
 		return nil, fmt.Errorf("marshal error: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", c.BaseURL+"/v1/test-dataset", bytes.NewReader(bodyBytes))
+	url := fmt.Sprintf("%s/v1/%s", c.BaseURL, c.Dataset)
+	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return nil, fmt.Errorf("req create error: %w", err)
 	}
@@ -110,7 +129,8 @@ func (c *ElevationClient) doGetElevations(ctx context.Context, points [][2]float
 	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("api error %d", resp.StatusCode)
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("api error %d: %s", resp.StatusCode, string(body))
 	}
 
 	var res ElevationResponse
@@ -118,7 +138,12 @@ func (c *ElevationClient) doGetElevations(ctx context.Context, points [][2]float
 		return nil, fmt.Errorf("decode error: %w", err)
 	}
 
+	if res.Error != "" {
+		return nil, fmt.Errorf("api returned error: %s", res.Error)
+	}
+
 	if len(res.Results) != len(points) {
+		// If mismatch, try to handle gracefully or error
 		return nil, fmt.Errorf("mismatch: requested %d, got %d", len(points), len(res.Results))
 	}
 

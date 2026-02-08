@@ -40,7 +40,6 @@ func (s *Service) CheckTilesHealth(ctx context.Context) error {
 }
 
 func (s *Service) ProcessGPX(ctx context.Context, content []byte) (*TrackData, error) {
-	// Parse GPX
 	rawPoints, err := geometry.ParseGPX(content)
 	if err != nil {
 		return nil, fmt.Errorf("invalid gpx: %w", err)
@@ -68,7 +67,6 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte) (*TrackData, e
 	_, clon := bbox.Center()
 	proj := geometry.NewProjectionSystem(clon)
 
-	// Pre-calculate XY
 	for i := range points {
 		x, y := proj.Forward(points[i].Lat, points[i].Lon)
 		points[i].X = x
@@ -76,7 +74,6 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte) (*TrackData, e
 		statsPoints = append(statsPoints, [3]float64{x, y, points[i].Ele})
 	}
 
-	// Calculate Project Bounds once
 	minX, minY := proj.Forward(bbox.MinLat, bbox.MinLon)
 	maxX, maxY := proj.Forward(bbox.MaxLat, bbox.MaxLon)
 
@@ -107,18 +104,14 @@ func (s *Service) DeleteTrack(ctx context.Context, id string) error {
 	return s.storage.DeleteTrack(ctx, id)
 }
 
-// GetFullTerrainGrid fetches, computes, or retrieves cached terrain grid.
-// Uses singleflight to coalesce duplicate requests.
 func (s *Service) GetFullTerrainGrid(ctx context.Context, id string, resolution int) ([]float64, error) {
 	cacheKey := fmt.Sprintf("grid:%s:%d", id, resolution)
 
-	// 1. Check Cache
 	cached, err := s.storage.GetElevationGrid(ctx, cacheKey)
 	if err == nil && len(cached) == resolution*resolution {
 		return cached, nil
 	}
 
-	// 2. Coalesce Requests
 	res, err, _ := s.flight.Do(cacheKey, func() (interface{}, error) {
 		track, err := s.storage.GetTrack(ctx, id)
 		if err != nil {
@@ -130,7 +123,6 @@ func (s *Service) GetFullTerrainGrid(ctx context.Context, id string, resolution 
 			return nil, err
 		}
 
-		// Cache result
 		if err := s.storage.SaveElevationGrid(ctx, cacheKey, grid); err != nil {
 			slog.Warn("failed to cache grid", "err", err)
 		}
@@ -162,13 +154,12 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 		locations[i] = [2]float64{lat, lon}
 	}
 
-	// Parallel Fetching
 	batchSize := 100
 	numBatches := (totalPoints + batchSize - 1) / batchSize
 	elevations := make([]float64, totalPoints)
 
 	g, gCtx := errgroup.WithContext(ctx)
-	g.SetLimit(5) // Max 5 concurrent requests to elevation API
+	g.SetLimit(5)
 
 	for b := 0; b < numBatches; b++ {
 		start := b * batchSize
@@ -177,7 +168,6 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 			end = totalPoints
 		}
 
-		// Capture loop variables
 		bStart, bEnd := start, end
 
 		g.Go(func() error {

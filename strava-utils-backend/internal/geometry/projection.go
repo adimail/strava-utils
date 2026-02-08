@@ -10,7 +10,21 @@ type ProjectionSystem struct {
 }
 
 func NewProjectionSystem(lon float64) *ProjectionSystem {
+	// Clamp lon to -180, 180 to avoid issues
+	if lon < -180 {
+		lon = -180
+	} else if lon > 180 {
+		lon = 180
+	}
+
 	zone := int(math.Floor((lon+180)/6)) + 1
+	if zone > 60 {
+		zone = 60
+	}
+	if zone < 1 {
+		zone = 1
+	}
+
 	return &ProjectionSystem{
 		CentralLon: float64((zone-1)*6 - 180 + 3),
 		UTMZone:    zone,
@@ -23,6 +37,14 @@ func (p *ProjectionSystem) Forward(lat, lon float64) (float64, float64) {
 		f  = 1 / 298.257223563
 		k0 = 0.9996
 	)
+
+	// Clamp lat to avoid poles singularity
+	if lat > 89.5 {
+		lat = 89.5
+	}
+	if lat < -89.5 {
+		lat = -89.5
+	}
 
 	phi := lat * math.Pi / 180
 	lambda := lon * math.Pi / 180
@@ -81,7 +103,16 @@ func (p *ProjectionSystem) Inverse(x, y float64) (float64, float64) {
 	xiPrime := xi - (beta[0]*math.Sin(2*xi)*math.Cosh(2*eta) + beta[1]*math.Sin(4*xi)*math.Cosh(4*eta) + beta[2]*math.Sin(6*xi)*math.Cosh(6*eta))
 	etaPrime := eta - (beta[0]*math.Cos(2*xi)*math.Sinh(2*eta) + beta[1]*math.Cos(4*xi)*math.Sinh(4*eta) + beta[2]*math.Cos(6*xi)*math.Sinh(6*eta))
 
-	chi := math.Asin(math.Sin(xiPrime) / math.Cosh(etaPrime))
+	// Safety clamp for Asin
+	sinChiVal := math.Sin(xiPrime) / math.Cosh(etaPrime)
+	if sinChiVal > 1.0 {
+		sinChiVal = 1.0
+	}
+	if sinChiVal < -1.0 {
+		sinChiVal = -1.0
+	}
+
+	chi := math.Asin(sinChiVal)
 	lat := chi + (2*e2-e2*e2/3)*math.Sin(2*chi) + (5*e2*e2/3)*math.Sin(4*chi)
 	lon := lambda0 + math.Atan(math.Sinh(etaPrime)/math.Cos(xiPrime))
 

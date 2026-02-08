@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/adimail/strava-utils-backend/internal/export"
 	"github.com/adimail/strava-utils-backend/internal/tracks"
@@ -22,6 +24,8 @@ func NewTracksHandler(s *tracks.Service) *TracksHandler {
 }
 
 func (h *TracksHandler) UploadTrack(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 50<<20)
+
 	file, err := c.FormFile("file")
 	if err != nil {
 		utils.SendError(c, 400, "file is required")
@@ -62,11 +66,9 @@ func (h *TracksHandler) GetTerrainChunk(c *gin.Context) {
 	}
 
 	if err := c.BindJSON(&req); err != nil {
-		// Fallback
 		req.ChunkIndex, _ = strconv.Atoi(c.Query("index"))
 	}
 
-	// Validation
 	if req.Resolution < 16 || req.Resolution > 4096 {
 		req.Resolution = 128
 	}
@@ -94,7 +96,19 @@ func (h *TracksHandler) GetRoute(c *gin.Context) {
 		return
 	}
 
-	route, err := h.service.GetRouteGeometry(c.Request.Context(), id)
+	resolution, _ := strconv.Atoi(c.DefaultQuery("resolution", "128"))
+	verticalExaggeration, _ := strconv.ParseFloat(c.DefaultQuery("verticalExaggeration", "1.0"), 64)
+	routeHeight, _ := strconv.ParseFloat(c.DefaultQuery("routeHeight", "2.0"), 64)
+	routeWidth, _ := strconv.ParseFloat(c.DefaultQuery("routeWidth", "5.0"), 64)
+
+	config := tracks.RouteConfig{
+		Resolution:           resolution,
+		VerticalExaggeration: verticalExaggeration,
+		RouteHeight:          routeHeight,
+		RouteWidth:           routeWidth,
+	}
+
+	route, err := h.service.GetRouteGeometry(c.Request.Context(), id, config)
 	if err != nil {
 		utils.SendError(c, 404, "track not found")
 		return
@@ -109,7 +123,19 @@ func (h *TracksHandler) GetMapFeatures(c *gin.Context) {
 		return
 	}
 
-	features, err := h.service.GetMapFeatures(c.Request.Context(), id)
+	zoom, _ := strconv.Atoi(c.DefaultQuery("zoom", "14"))
+	resolution, _ := strconv.Atoi(c.DefaultQuery("resolution", "128"))
+	verticalExaggeration, _ := strconv.ParseFloat(c.DefaultQuery("verticalExaggeration", "1.0"), 64)
+	layers := c.DefaultQuery("layers", "all")
+
+	config := tracks.MapConfig{
+		Zoom:                 zoom,
+		Resolution:           resolution,
+		VerticalExaggeration: verticalExaggeration,
+		Layers:               strings.Split(layers, ","),
+	}
+
+	features, err := h.service.GetMapFeatures(c.Request.Context(), id, config)
 	if err != nil {
 		slog.Error("Failed to get map features", "track_id", id, "error", err)
 		utils.SendError(c, 500, err.Error())
@@ -125,11 +151,19 @@ func (h *TracksHandler) ExportSTL(c *gin.Context) {
 		return
 	}
 
-	targetSizeStr := c.DefaultQuery("size", "100")
-	exagStr := c.DefaultQuery("exaggeration", "1.0")
+	resolutionStr := c.DefaultQuery("resolution", "128")
+	exagStr := c.DefaultQuery("verticalExaggeration", "1.0")
+	includeRouteStr := c.DefaultQuery("includeRoute", "true")
+	includeBaseStr := c.DefaultQuery("includeBase", "true")
 
-	targetSize, _ := strconv.ParseFloat(targetSizeStr, 64)
+	resolution, _ := strconv.Atoi(resolutionStr)
 	exaggeration, _ := strconv.ParseFloat(exagStr, 64)
+	includeRoute, _ := strconv.ParseBool(includeRouteStr)
+	includeBase, _ := strconv.ParseBool(includeBaseStr)
+
+	if resolution < 64 {
+		resolution = 64
+	}
 
 	track, err := h.service.GetTrack(c.Request.Context(), id)
 	if err != nil {
@@ -137,8 +171,7 @@ func (h *TracksHandler) ExportSTL(c *gin.Context) {
 		return
 	}
 
-	// Fetch full grid
-	grid, err := h.service.GetFullTerrainGrid(c.Request.Context(), id, track.Resolution)
+	grid, err := h.service.GetFullTerrainGrid(c.Request.Context(), id, resolution)
 	if err != nil {
 		utils.SendError(c, 500, "failed to generate terrain")
 		return
@@ -148,9 +181,12 @@ func (h *TracksHandler) ExportSTL(c *gin.Context) {
 	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=terrain_%s.stl", id))
 
 	settings := export.STLSettings{
-		TargetSize:   targetSize,
+		Resolution:   resolution,
 		Exaggeration: exaggeration,
+		IncludeRoute: includeRoute,
+		IncludeBase:  includeBase,
 		BaseHeight:   5.0,
+		TargetSize:   100.0,
 	}
 
 	if err := export.ExportSTL(c.Writer, track, grid, settings); err != nil {
