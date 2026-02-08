@@ -97,12 +97,15 @@ export function ControlPanel() {
         resolution: settings.resolution,
         baseThickness: settings.exaggeration,
         minElevation: parsedTrack.stats.minEle,
+        verticalExaggeration: settings.verticalExaggeration,
       });
       const routeGeo = projectRouteToTerrain(
         parsedTrack.points,
         proj,
         null,
         computedBbox,
+        parsedTrack.stats.minEle,
+        settings.verticalExaggeration,
       );
       setGeometries(terrainGeo, routeGeo);
       navigate({ to: "/editor" });
@@ -123,22 +126,43 @@ export function ControlPanel() {
           resolution: value,
           baseThickness: settings.exaggeration,
           minElevation: minElevation,
+          verticalExaggeration: settings.verticalExaggeration,
         });
         const routeGeo = projectRouteToTerrain(
           track.points,
           projection,
           elevationGrid,
           bbox,
+          minElevation,
+          settings.verticalExaggeration,
         );
         setGeometries(terrainGeo, routeGeo);
-      } else if (key === "exaggeration" && elevationGrid) {
+      } else if (key === "exaggeration" || key === "verticalExaggeration") {
+        if (!elevationGrid) return;
+        const currentExaggeration =
+          key === "exaggeration" ? value : settings.exaggeration;
+        const currentVerticalExaggeration =
+          key === "verticalExaggeration"
+            ? value
+            : settings.verticalExaggeration;
+
         updateTerrainIndices(
           terrainGeometry,
           Array.from({ length: elevationGrid.data.length }, (_, i) => i),
           elevationGrid.data,
           minElevation,
-          value,
+          currentExaggeration,
+          currentVerticalExaggeration,
         );
+        const routeGeo = projectRouteToTerrain(
+          track.points,
+          projection,
+          elevationGrid,
+          bbox,
+          minElevation,
+          currentVerticalExaggeration,
+        );
+        setGeometries(terrainGeometry, routeGeo);
       }
     }
   };
@@ -233,6 +257,30 @@ export function ControlPanel() {
             value={settings.exaggeration}
             onChange={(e) =>
               handleUpdateSetting("exaggeration", parseFloat(e.target.value))
+            }
+            className="w-full accent-brand h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
+          />
+        </div>
+        <div className="space-y-3">
+          <div className="flex justify-between">
+            <label className="text-xs text-text-secondary">
+              Vertical Exaggeration
+            </label>
+            <span className="text-xs font-mono text-brand">
+              {settings.verticalExaggeration.toFixed(1)}x
+            </span>
+          </div>
+          <input
+            type="range"
+            min="0.1"
+            max="5"
+            step="0.1"
+            value={settings.verticalExaggeration}
+            onChange={(e) =>
+              handleUpdateSetting(
+                "verticalExaggeration",
+                parseFloat(e.target.value),
+              )
             }
             className="w-full accent-brand h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
           />
@@ -339,4 +387,3 @@ function LayerControl({
     </div>
   );
 }
-

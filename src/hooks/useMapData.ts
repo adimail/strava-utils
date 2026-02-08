@@ -17,6 +17,8 @@ export function useMapData() {
     isTerrainReady,
     setMapGeometries,
     setMapLabels,
+    minElevation,
+    settings,
   } = useAppStore();
 
   return useQuery({
@@ -25,6 +27,7 @@ export function useMapData() {
       bbox?.minLat,
       isTerrainReady,
       elevationGrid?.completedChunks,
+      settings.verticalExaggeration,
     ],
     enabled: !!bbox && !!projection && !!elevationGrid && isTerrainReady,
     queryFn: async () => {
@@ -92,11 +95,14 @@ export function useMapData() {
         const h01 = elevationGrid!.data[row1 * res + col0];
         const h11 = elevationGrid!.data[row1 * res + col1];
 
-        const h =
+        const rawH =
           (1 - tx) * (1 - ty) * h00 +
           tx * (1 - ty) * h10 +
           (1 - tx) * ty * h01 +
           tx * ty * h11;
+
+        const h =
+          minElevation + (rawH - minElevation) * settings.verticalExaggeration;
 
         return { x: sceneX, y: h + offset, z: sceneZ };
       }

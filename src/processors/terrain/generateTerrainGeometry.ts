@@ -6,6 +6,7 @@ export interface TerrainOptions {
   resolution: number;
   baseThickness: number;
   minElevation: number;
+  verticalExaggeration: number;
 }
 
 /**
@@ -17,17 +18,30 @@ export function generateTerrainGeometry(
   heightMap: Float32Array | null,
   projection: ProjectionSystem,
   bbox: BoundingBox,
-  options: TerrainOptions
+  options: TerrainOptions,
 ): THREE.BufferGeometry {
-  const { resolution, baseThickness, minElevation } = options;
+  const { resolution, baseThickness, minElevation, verticalExaggeration } =
+    options;
   const res = resolution;
   const floorY = (minElevation === Infinity ? 0 : minElevation) - baseThickness;
 
   // Convert bbox corners to Cartesian to get actual meter dimensions
-  const topLeft = projection.toCartesian({ lat: bbox.maxLat, lon: bbox.minLon });
-  const topRight = projection.toCartesian({ lat: bbox.maxLat, lon: bbox.maxLon });
-  const bottomLeft = projection.toCartesian({ lat: bbox.minLat, lon: bbox.minLon });
-  const bottomRight = projection.toCartesian({ lat: bbox.minLat, lon: bbox.maxLon });
+  const topLeft = projection.toCartesian({
+    lat: bbox.maxLat,
+    lon: bbox.minLon,
+  });
+  const topRight = projection.toCartesian({
+    lat: bbox.maxLat,
+    lon: bbox.maxLon,
+  });
+  const bottomLeft = projection.toCartesian({
+    lat: bbox.minLat,
+    lon: bbox.minLon,
+  });
+  const bottomRight = projection.toCartesian({
+    lat: bbox.minLat,
+    lon: bbox.maxLon,
+  });
 
   // Calculate actual width and height in meters
   const widthMeters = Math.abs(topRight.x - topLeft.x);
@@ -50,10 +64,15 @@ export function generateTerrainGeometry(
       // Position in scene space (meters from origin)
       const x = gridOriginX + col * stepX;
       const z = gridOriginZ + row * stepZ;
-      
+
       // Get height from heightmap (if available)
-      const h = heightMap ? heightMap[row * res + col] : (minElevation === Infinity ? 0 : minElevation);
-      
+      const rawH = heightMap
+        ? heightMap[row * res + col]
+        : minElevation === Infinity
+          ? 0
+          : minElevation;
+      const h = minElevation + (rawH - minElevation) * verticalExaggeration;
+
       vertices.push(x, h, z);
     }
   }
@@ -106,10 +125,14 @@ export function generateTerrainGeometry(
   };
 
   // Build side edge indices
-  const topNorth = [], botNorth = [];
-  const topSouth = [], botSouth = [];
-  const topEast = [], botEast = [];
-  const topWest = [], botWest = [];
+  const topNorth = [],
+    botNorth = [];
+  const topSouth = [],
+    botSouth = [];
+  const topEast = [],
+    botEast = [];
+  const topWest = [],
+    botWest = [];
 
   for (let i = 0; i < res; i++) {
     topNorth.push(i);
@@ -128,9 +151,13 @@ export function generateTerrainGeometry(
   addSide(topEast, botEast);
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(vertices, 3),
+  );
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  
+
   return geometry;
 }
+

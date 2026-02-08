@@ -8,6 +8,8 @@ export function RouteMarker() {
   const projection = useAppStore((s) => s.projection);
   const elevationGrid = useAppStore((s) => s.elevationGrid);
   const bbox = useAppStore((s) => s.bbox);
+  const minElevation = useAppStore((s) => s.minElevation);
+  const { verticalExaggeration } = useAppStore((s) => s.settings);
 
   const markerPosition = useMemo(() => {
     if (hoveredPointIndex === null || !track || !projection) return null;
@@ -25,12 +27,21 @@ export function RouteMarker() {
       const idx = row * elevationGrid.resolution + col;
 
       if (idx >= 0 && idx < elevationGrid.data.length) {
-        y = elevationGrid.data[idx];
+        const rawY = elevationGrid.data[idx];
+        y = minElevation + (rawY - minElevation) * verticalExaggeration;
       }
     }
 
     return new THREE.Vector3(cart.x, y + 20, -cart.y);
-  }, [hoveredPointIndex, track, projection, elevationGrid, bbox]);
+  }, [
+    hoveredPointIndex,
+    track,
+    projection,
+    elevationGrid,
+    bbox,
+    minElevation,
+    verticalExaggeration,
+  ]);
 
   if (!markerPosition) return null;
 
@@ -55,4 +66,3 @@ export function RouteMarker() {
     </group>
   );
 }
-

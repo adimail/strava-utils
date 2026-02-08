@@ -61,6 +61,7 @@ interface AppState {
     resolution: number;
     padding: number;
     baseHeight: number;
+    verticalExaggeration: number;
   };
   isDrawerOpen: boolean;
   isCameraLocked: boolean;
@@ -128,7 +129,13 @@ export const useAppStore = create<AppState>((set) => ({
     buildings: { color: "#94a3b8", opacity: 0.9 },
     pois: { color: "#ffffff", opacity: 1.0 },
   },
-  settings: { exaggeration: 50, resolution: 128, padding: 0.1, baseHeight: 20 },
+  settings: {
+    exaggeration: 50,
+    resolution: 128,
+    padding: 0.1,
+    baseHeight: 20,
+    verticalExaggeration: 1,
+  },
   isDrawerOpen: false,
   isCameraLocked: false,
   cameraResetVersion: 0,
@@ -233,4 +240,3 @@ export const useAppStore = create<AppState>((set) => ({
       mapLabels: [],
     }),
 }));
-

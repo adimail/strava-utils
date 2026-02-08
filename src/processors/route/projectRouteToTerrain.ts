@@ -9,6 +9,8 @@ export function projectRouteToTerrain(
   projection: ProjectionSystem,
   elevationGrid: { data: Float32Array; resolution: number } | null,
   bbox: any,
+  minElevation: number,
+  verticalExaggeration: number,
 ): THREE.BufferGeometry {
   const topLeft = projection.toCartesian({
     lat: bbox.maxLat,
@@ -63,11 +65,15 @@ export function projectRouteToTerrain(
       const h01 = elevationGrid.data[row1 * res + col0];
       const h11 = elevationGrid.data[row1 * res + col1];
 
-      interpolatedHeight =
+      const rawInterpolatedHeight =
         (1 - tx) * (1 - ty) * h00 +
         tx * (1 - ty) * h10 +
         (1 - tx) * ty * h01 +
         tx * ty * h11;
+
+      interpolatedHeight =
+        minElevation +
+        (rawInterpolatedHeight - minElevation) * verticalExaggeration;
     }
 
     return new THREE.Vector3(sceneX, interpolatedHeight + 4, sceneZ);
@@ -79,4 +85,3 @@ export function projectRouteToTerrain(
   const curve = new THREE.CatmullRomCurve3(validPoints);
   return new THREE.TubeGeometry(curve, validPoints.length * 2, 6, 8, false);
 }
-
