@@ -12,10 +12,10 @@ func SetupRouter(h *TracksHandler) *gin.Engine {
 	r.Use(CORSMiddleware())
 	r.Use(LoggerMiddleware())
 
-	v1 := r.Group("/api/v1")
+	v1 := r.Group("/")
 	{
 		v1.POST("/tracks", h.UploadTrack)
-		v1.POST("/tracks/:id/terrain/chunk", h.GetTerrainChunk) // Changed to POST to match body requirement
+		v1.POST("/tracks/:id/terrain/chunk", h.GetTerrainChunk)
 		v1.GET("/tracks/:id/route", h.GetRoute)
 		v1.GET("/tracks/:id/map", h.GetMapFeatures)
 		v1.GET("/tracks/:id/export/stl", h.ExportSTL)

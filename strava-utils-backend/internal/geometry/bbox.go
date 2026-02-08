@@ -1,6 +1,8 @@
 package geometry
 
-import "math"
+import (
+	"math"
+)
 
 type BBox struct {
 	MinLat float64 `json:"minLat"`
@@ -25,4 +27,37 @@ func (b *BBox) Extend(lat, lon float64) {
 
 func (b *BBox) Center() (float64, float64) {
 	return (b.MinLat + b.MaxLat) / 2, (b.MinLon + b.MaxLon) / 2
+}
+
+// GetTileRange calculates Min/Max X and Y tile coordinates for a zoom level
+func (b *BBox) GetTileRange(z int) (minX, maxX, minY, maxY int) {
+	minX = lonToTileX(b.MinLon, z)
+	maxX = lonToTileX(b.MaxLon, z)
+	minY = latToTileY(b.MaxLat, z) // Max Lat is Min Y (top)
+	maxY = latToTileY(b.MinLat, z)
+
+	if minX > maxX {
+		minX, maxX = maxX, minX
+	}
+	if minY > maxY {
+		minY, maxY = maxY, minY
+	}
+	return
+}
+
+func lonToTileX(lon float64, z int) int {
+	return int(math.Floor((lon + 180.0) / 360.0 * math.Pow(2.0, float64(z))))
+}
+
+func latToTileY(lat float64, z int) int {
+	return int(math.Floor((1.0 - math.Log(math.Tan(lat*math.Pi/180.0)+1.0/math.Cos(lat*math.Pi/180.0))/math.Pi) / 2.0 * math.Pow(2.0, float64(z))))
+}
+
+// TileToLonLat returns the NW corner of the tile
+func TileToLonLat(z, x, y int) (float64, float64) {
+	n := math.Pow(2.0, float64(z))
+	lon := float64(x)/n*360.0 - 180.0
+	latRad := math.Atan(math.Sinh(math.Pi * (1 - 2*float64(y)/n)))
+	lat := latRad * 180.0 / math.Pi
+	return lat, lon
 }

@@ -22,7 +22,13 @@ func NewElevationClient() *ElevationClient {
 	}
 	return &ElevationClient{
 		BaseURL: url,
-		HTTP:    &http.Client{Timeout: 10 * time.Second},
+		HTTP: &http.Client{
+			Timeout: 30 * time.Second,
+			Transport: &http.Transport{
+				MaxIdleConns:        100,
+				MaxIdleConnsPerHost: 100,
+			},
+		},
 	}
 }
 
@@ -32,8 +38,24 @@ type ElevationRequest struct {
 
 type ElevationResponse struct {
 	Results []struct {
-		Elevation float64 `json:"elevation"`
+		Elevation *float64 `json:"elevation"`
 	} `json:"results"`
+}
+
+func (c *ElevationClient) HealthCheck(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", c.BaseURL+"/health", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("unhealthy status: %d", resp.StatusCode)
+	}
+	return nil
 }
 
 func (c *ElevationClient) GetElevations(ctx context.Context, points [][2]float64) ([]float64, error) {
@@ -41,34 +63,72 @@ func (c *ElevationClient) GetElevations(ctx context.Context, points [][2]float64
 		return []float64{}, nil
 	}
 
-	locs := ""
-	for i, p := range points {
-		locs += fmt.Sprintf("%f,%f", p[0], p[1])
-		if i < len(points)-1 {
-			locs += "|"
+	maxRetries := 3
+	var elevs []float64
+	var err error
+
+	for i := 0; i < maxRetries; i++ {
+		elevs, err = c.doGetElevations(ctx, points)
+		if err == nil {
+			return elevs, nil
+		}
+		// Exponential backoff
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(1<<i) * 500 * time.Millisecond):
 		}
 	}
+	return nil, fmt.Errorf("failed after %d retries: %w", maxRetries, err)
+}
 
-	// Use 'test-dataset' as default, or 'mapzen' if available.
-	// In production, this should be configurable via env.
-	body, _ := json.Marshal(ElevationRequest{Locations: locs})
-	req, _ := http.NewRequestWithContext(ctx, "POST", c.BaseURL+"/v1/test-dataset", bytes.NewBuffer(body))
+func (c *ElevationClient) doGetElevations(ctx context.Context, points [][2]float64) ([]float64, error) {
+	locs := bytes.NewBuffer(make([]byte, 0, len(points)*20))
+	for i, p := range points {
+		if i > 0 {
+			locs.WriteString("|")
+		}
+		fmt.Fprintf(locs, "%f,%f", p[0], p[1])
+	}
+
+	payload := ElevationRequest{Locations: locs.String()}
+	bodyBytes, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("marshal error: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "POST", c.BaseURL+"/v1/test-dataset", bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, fmt.Errorf("req create error: %w", err)
+	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("http do error: %w", err)
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("api error %d", resp.StatusCode)
+	}
+
 	var res ElevationResponse
 	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode error: %w", err)
+	}
+
+	if len(res.Results) != len(points) {
+		return nil, fmt.Errorf("mismatch: requested %d, got %d", len(points), len(res.Results))
 	}
 
 	elevs := make([]float64, len(res.Results))
 	for i, r := range res.Results {
-		elevs[i] = r.Elevation
+		if r.Elevation != nil {
+			elevs[i] = *r.Elevation
+		} else {
+			elevs[i] = 0 // Default to sea level if null
+		}
 	}
 	return elevs, nil
 }

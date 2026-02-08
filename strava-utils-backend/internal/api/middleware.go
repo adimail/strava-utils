@@ -1,7 +1,7 @@
 package api
 
 import (
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -38,10 +38,18 @@ func LoggerMiddleware() gin.HandlerFunc {
 			path = path + "?" + raw
 		}
 
+		logger := slog.With(
+			slog.Int("status", status),
+			slog.String("method", c.Request.Method),
+			slog.String("path", path),
+			slog.Duration("latency", latency),
+			slog.String("ip", c.ClientIP()),
+		)
+
 		if status >= 400 {
-			log.Printf("[ERROR] %d %s %s (%s) | Error: %s", status, c.Request.Method, path, latency, c.Errors.String())
+			logger.Error("Request failed", slog.String("error", c.Errors.String()))
 		} else {
-			log.Printf("[INFO] %d %s %s (%s)", status, c.Request.Method, path, latency)
+			logger.Info("Request processed")
 		}
 	}
 }

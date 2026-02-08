@@ -1,11 +1,9 @@
 package utils
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"github.com/google/uuid"
 )
 
-func GenerateTrackID(data []byte) string {
-	hash := sha256.Sum256(data)
-	return hex.EncodeToString(hash[:])
+func GenerateTrackID() string {
+	return uuid.New().String()
 }

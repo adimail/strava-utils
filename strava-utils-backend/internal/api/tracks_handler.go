@@ -1,13 +1,16 @@
 package api
 
 import (
+	"fmt"
 	"io"
+	"log/slog"
+	"strconv"
+
 	"github.com/adimail/strava-utils-backend/internal/export"
 	"github.com/adimail/strava-utils-backend/internal/tracks"
 	"github.com/adimail/strava-utils-backend/internal/utils"
-	"strconv"
-
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 type TracksHandler struct {
@@ -24,12 +27,21 @@ func (h *TracksHandler) UploadTrack(c *gin.Context) {
 		utils.SendError(c, 400, "file is required")
 		return
 	}
-	f, _ := file.Open()
+	f, err := file.Open()
+	if err != nil {
+		utils.SendError(c, 400, "failed to open file")
+		return
+	}
 	defer f.Close()
-	content, _ := io.ReadAll(f)
+	content, err := io.ReadAll(f)
+	if err != nil {
+		utils.SendError(c, 500, "failed to read file")
+		return
+	}
 
 	track, err := h.service.ProcessGPX(c.Request.Context(), content)
 	if err != nil {
+		slog.Error("Failed to process GPX", "error", err)
 		utils.SendError(c, 500, err.Error())
 		return
 	}
@@ -38,6 +50,11 @@ func (h *TracksHandler) UploadTrack(c *gin.Context) {
 
 func (h *TracksHandler) GetTerrainChunk(c *gin.Context) {
 	id := c.Param("id")
+	if _, err := uuid.Parse(id); err != nil {
+		utils.SendError(c, 400, "invalid track id format")
+		return
+	}
+
 	var req struct {
 		Resolution int `json:"resolution"`
 		ChunkSize  int `json:"chunkSize"`
@@ -45,21 +62,25 @@ func (h *TracksHandler) GetTerrainChunk(c *gin.Context) {
 	}
 
 	if err := c.BindJSON(&req); err != nil {
-		// Fallback for query params if needed, but prefer JSON body
+		// Fallback
 		req.ChunkIndex, _ = strconv.Atoi(c.Query("index"))
-		req.Resolution = 128
-		req.ChunkSize = 100
 	}
 
-	if req.Resolution == 0 {
+	// Validation
+	if req.Resolution < 16 || req.Resolution > 4096 {
 		req.Resolution = 128
 	}
-	if req.ChunkSize == 0 {
+	if req.ChunkSize <= 0 {
 		req.ChunkSize = 100
+	}
+	if req.ChunkIndex < 0 {
+		utils.SendError(c, 400, "chunk index cannot be negative")
+		return
 	}
 
 	chunk, err := h.service.GetTerrainChunk(c.Request.Context(), id, req.Resolution, req.ChunkSize, req.ChunkIndex)
 	if err != nil {
+		slog.Error("Failed to get chunk", "track_id", id, "error", err)
 		utils.SendError(c, 500, err.Error())
 		return
 	}
@@ -68,6 +89,11 @@ func (h *TracksHandler) GetTerrainChunk(c *gin.Context) {
 
 func (h *TracksHandler) GetRoute(c *gin.Context) {
 	id := c.Param("id")
+	if _, err := uuid.Parse(id); err != nil {
+		utils.SendError(c, 400, "invalid track id format")
+		return
+	}
+
 	route, err := h.service.GetRouteGeometry(c.Request.Context(), id)
 	if err != nil {
 		utils.SendError(c, 404, "track not found")
@@ -78,8 +104,14 @@ func (h *TracksHandler) GetRoute(c *gin.Context) {
 
 func (h *TracksHandler) GetMapFeatures(c *gin.Context) {
 	id := c.Param("id")
+	if _, err := uuid.Parse(id); err != nil {
+		utils.SendError(c, 400, "invalid track id format")
+		return
+	}
+
 	features, err := h.service.GetMapFeatures(c.Request.Context(), id)
 	if err != nil {
+		slog.Error("Failed to get map features", "track_id", id, "error", err)
 		utils.SendError(c, 500, err.Error())
 		return
 	}
@@ -88,32 +120,53 @@ func (h *TracksHandler) GetMapFeatures(c *gin.Context) {
 
 func (h *TracksHandler) ExportSTL(c *gin.Context) {
 	id := c.Param("id")
+	if _, err := uuid.Parse(id); err != nil {
+		utils.SendError(c, 400, "invalid track id format")
+		return
+	}
 
-	// 1. Get Track Metadata
+	targetSizeStr := c.DefaultQuery("size", "100")
+	exagStr := c.DefaultQuery("exaggeration", "1.0")
+
+	targetSize, _ := strconv.ParseFloat(targetSizeStr, 64)
+	exaggeration, _ := strconv.ParseFloat(exagStr, 64)
+
 	track, err := h.service.GetTrack(c.Request.Context(), id)
 	if err != nil {
 		utils.SendError(c, 404, "track not found")
 		return
 	}
 
-	// 2. Fetch ALL elevations (this might take a moment)
-	elevations, err := h.service.GetAllElevations(c.Request.Context(), track)
+	// Fetch full grid
+	grid, err := h.service.GetFullTerrainGrid(c.Request.Context(), id, track.Resolution)
 	if err != nil {
-		utils.SendError(c, 500, "failed to fetch terrain data for export")
+		utils.SendError(c, 500, "failed to generate terrain")
 		return
 	}
 
 	c.Header("Content-Type", "application/sla")
-	c.Header("Content-Disposition", "attachment; filename=terrain.stl")
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=terrain_%s.stl", id))
 
-	if err := export.ExportSTL(c.Writer, track, elevations); err != nil {
-		// Cannot send JSON error after writing stream, log it
-		return
+	settings := export.STLSettings{
+		TargetSize:   targetSize,
+		Exaggeration: exaggeration,
+		BaseHeight:   5.0,
+	}
+
+	if err := export.ExportSTL(c.Writer, track, grid, settings); err != nil {
+		slog.Error("Failed to write STL", "error", err)
 	}
 }
 
 func (h *TracksHandler) DeleteTrack(c *gin.Context) {
 	id := c.Param("id")
-	h.service.DeleteTrack(c.Request.Context(), id)
+	if _, err := uuid.Parse(id); err != nil {
+		utils.SendError(c, 400, "invalid track id format")
+		return
+	}
+	if err := h.service.DeleteTrack(c.Request.Context(), id); err != nil {
+		utils.SendError(c, 500, "failed to delete track")
+		return
+	}
 	c.Status(204)
 }

@@ -2,6 +2,7 @@ package tracks
 
 import (
 	"context"
+	"math"
 )
 
 type RouteGeometry struct {
@@ -17,35 +18,41 @@ func (s *Service) GetRouteGeometry(ctx context.Context, id string) (*RouteGeomet
 
 	var vertices []float32
 	var indices []uint32
-
 	width := 5.0 // meters
 
 	for i := 0; i < len(track.Points)-1; i++ {
 		p1 := track.Points[i]
 		p2 := track.Points[i+1]
 
-		// Calculate perpendicular vector for width
+		// Calculate direction vector
 		dx := p2.X - p1.X
 		dy := p2.Y - p1.Y
-		// normalize and rotate 90 degrees
-		l := 1.0 // math.Sqrt(dx*dx + dy*dy)
-		nx := -dy / l * width
-		ny := dx / l * width
 
-		// Add 4 vertices for the segment (quad)
-		z := float32(p1.Ele + 2.0) // Lift slightly above terrain
+		dist := math.Hypot(dx, dy)
+		if dist == 0 {
+			continue
+		}
+
+		// Normalize and rotate 90 degrees for perpendicular vector
+		// (-dy, dx)
+		nx := (-dy / dist) * (width / 2)
+		ny := (dx / dist) * (width / 2)
+
+		z := float32(p1.Ele + 2.0) // Lift slightly
 
 		baseIdx := uint32(len(vertices) / 3)
 
-		// v1
-		vertices = append(vertices, float32(p1.X-nx), float32(p1.Y-ny), z)
-		// v2
+		// Quad vertices around the segment
+		// V1: P1 Left
 		vertices = append(vertices, float32(p1.X+nx), float32(p1.Y+ny), z)
-		// v3
-		vertices = append(vertices, float32(p2.X-nx), float32(p2.Y-ny), z)
-		// v4
+		// V2: P1 Right
+		vertices = append(vertices, float32(p1.X-nx), float32(p1.Y-ny), z)
+		// V3: P2 Left
 		vertices = append(vertices, float32(p2.X+nx), float32(p2.Y+ny), z)
+		// V4: P2 Right
+		vertices = append(vertices, float32(p2.X-nx), float32(p2.Y-ny), z)
 
+		// Two triangles
 		indices = append(indices, baseIdx, baseIdx+1, baseIdx+2)
 		indices = append(indices, baseIdx+1, baseIdx+3, baseIdx+2)
 	}

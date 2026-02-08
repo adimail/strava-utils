@@ -12,6 +12,8 @@ func NewRedisClient() *redis.Client {
 		url = "redis:6379"
 	}
 	return redis.NewClient(&redis.Options{
-		Addr: url,
+		Addr:     url,
+		Password: "", // no password set
+		DB:       0,  // use default DB
 	})
 }
