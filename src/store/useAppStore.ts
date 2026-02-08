@@ -67,6 +67,7 @@ interface AppState {
   isCameraLocked: boolean;
   cameraResetVersion: number;
   hoveredPointIndex: number | null;
+  clippingPlanes: THREE.Plane[] | null;
   setProcessing: (val: boolean) => void;
   loadGpx: (
     track: ParsedTrack,
@@ -107,6 +108,7 @@ export const useAppStore = create<AppState>((set) => ({
   elevationGrid: null,
   isTerrainReady: false,
   minElevation: Infinity,
+  clippingPlanes: null,
   mapGeometries: {
     roads: null,
     water: null,
@@ -141,7 +143,28 @@ export const useAppStore = create<AppState>((set) => ({
   cameraResetVersion: 0,
   hoveredPointIndex: null,
   setProcessing: (isProcessing) => set({ isProcessing }),
-  loadGpx: (track, bbox, projection) =>
+  loadGpx: (track, bbox, projection) => {
+    const topLeft = projection.toCartesian({
+      lat: bbox.maxLat,
+      lon: bbox.minLon,
+    });
+    const bottomRight = projection.toCartesian({
+      lat: bbox.minLat,
+      lon: bbox.maxLon,
+    });
+
+    const minX = topLeft.x;
+    const maxX = bottomRight.x;
+    const minZ = -topLeft.y;
+    const maxZ = -bottomRight.y;
+
+    const planes = [
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), -minX),
+      new THREE.Plane(new THREE.Vector3(-1, 0, 0), maxX),
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), -minZ),
+      new THREE.Plane(new THREE.Vector3(0, 0, -1), maxZ),
+    ];
+
     set({
       track,
       bbox,
@@ -152,6 +175,7 @@ export const useAppStore = create<AppState>((set) => ({
       isTerrainReady: false,
       minElevation: track.stats.minEle,
       hoveredPointIndex: null,
+      clippingPlanes: planes,
       mapGeometries: {
         roads: null,
         water: null,
@@ -160,7 +184,8 @@ export const useAppStore = create<AppState>((set) => ({
         pois: null,
       },
       mapLabels: [],
-    }),
+    });
+  },
   setGeometries: (terrainGeometry, routeGeometry) =>
     set({ terrainGeometry, routeGeometry }),
   setMapGeometries: (geoms) =>
@@ -230,6 +255,7 @@ export const useAppStore = create<AppState>((set) => ({
       cameraResetVersion: 0,
       minElevation: Infinity,
       hoveredPointIndex: null,
+      clippingPlanes: null,
       mapGeometries: {
         roads: null,
         water: null,

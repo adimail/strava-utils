@@ -54,8 +54,12 @@ export function RouteMesh() {
     if (
       tempGeo.attributes.position.count === currentGeo.attributes.position.count
     ) {
-      currentGeo.attributes.position.copy(tempGeo.attributes.position);
-      currentGeo.attributes.normal.copy(tempGeo.attributes.normal);
+      (currentGeo.attributes.position as THREE.BufferAttribute).copy(
+        tempGeo.attributes.position as THREE.BufferAttribute,
+      );
+      (currentGeo.attributes.normal as THREE.BufferAttribute).copy(
+        tempGeo.attributes.normal as THREE.BufferAttribute,
+      );
       currentGeo.attributes.position.needsUpdate = true;
       currentGeo.attributes.normal.needsUpdate = true;
     }

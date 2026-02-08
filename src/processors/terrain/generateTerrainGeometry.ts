@@ -38,10 +38,6 @@ export function generateTerrainGeometry(
     lat: bbox.minLat,
     lon: bbox.minLon,
   });
-  const bottomRight = projection.toCartesian({
-    lat: bbox.minLat,
-    lon: bbox.maxLon,
-  });
 
   // Calculate actual width and height in meters
   const widthMeters = Math.abs(topRight.x - topLeft.x);

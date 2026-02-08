@@ -57,8 +57,13 @@ function AnimatedLayer({
 export function MapLayers() {
   useMapData();
 
-  const { mapGeometries, mapLabels, showMapLayers, layerStyles } =
-    useAppStore();
+  const {
+    mapGeometries,
+    mapLabels,
+    showMapLayers,
+    layerStyles,
+    clippingPlanes,
+  } = useAppStore();
 
   const getMaterialProps = (style: { color: string; opacity: number }) => ({
     color: style.color,
@@ -68,6 +73,7 @@ export function MapLayers() {
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
+    clippingPlanes: clippingPlanes,
   });
 
   return (

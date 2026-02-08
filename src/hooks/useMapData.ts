@@ -117,7 +117,6 @@ export function useMapData() {
                 featureOffsets: number[];
               },
               offset: number,
-              labelType: "road" | "place" | "poi" | null = null,
             ) => {
               const layer = tile.layers[layerName];
               if (!layer) return;
@@ -157,11 +156,11 @@ export function useMapData() {
                 });
               }
             };
-            processLayer("transportation", layersData.roads, 1.5, "road");
+            processLayer("transportation", layersData.roads, 1.5);
             processLayer("water", layersData.water, 0.8);
             processLayer("landuse", layersData.landuse, 0.5);
             processLayer("buildings", layersData.buildings, 3.0);
-            processLayer("pois", layersData.pois, 5.0, "poi");
+            processLayer("pois", layersData.pois, 5.0);
           } catch (e) {
             // expected
           }
