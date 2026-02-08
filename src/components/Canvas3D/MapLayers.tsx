@@ -5,7 +5,8 @@ import { Text } from "@react-three/drei";
 export function MapLayers() {
   useMapData();
 
-  const { mapGeometries, mapLabels, showMapLayers } = useAppStore();
+  const { mapGeometries, mapLabels, showMapLayers, layerStyles } =
+    useAppStore();
 
   const layerMaterialProps = {
     transparent: true,
@@ -17,51 +18,46 @@ export function MapLayers() {
 
   return (
     <group>
-      {/* Landuse - Forests/Parks */}
       {mapGeometries.landuse && showMapLayers.landuse && (
         <lineSegments geometry={mapGeometries.landuse}>
           <lineBasicMaterial
-            color="#2d5a27"
-            opacity={0.6}
+            color={layerStyles.landuse.color}
+            opacity={layerStyles.landuse.opacity}
             {...layerMaterialProps}
           />
         </lineSegments>
       )}
 
-      {/* Water Bodies */}
       {mapGeometries.water && showMapLayers.water && (
         <lineSegments geometry={mapGeometries.water}>
           <lineBasicMaterial
-            color="#0ea5e9"
-            opacity={0.8}
+            color={layerStyles.water.color}
+            opacity={layerStyles.water.opacity}
             {...layerMaterialProps}
           />
         </lineSegments>
       )}
 
-      {/* Roads */}
       {mapGeometries.roads && showMapLayers.roads && (
         <lineSegments geometry={mapGeometries.roads}>
           <lineBasicMaterial
-            color="#ffffff"
-            opacity={0.8}
+            color={layerStyles.roads.color}
+            opacity={layerStyles.roads.opacity}
             {...layerMaterialProps}
           />
         </lineSegments>
       )}
 
-      {/* Buildings */}
       {mapGeometries.buildings && showMapLayers.buildings && (
         <lineSegments geometry={mapGeometries.buildings}>
           <lineBasicMaterial
-            color="#94a3b8"
-            opacity={0.9}
+            color={layerStyles.buildings.color}
+            opacity={layerStyles.buildings.opacity}
             {...layerMaterialProps}
           />
         </lineSegments>
       )}
 
-      {/* Labels */}
       {mapLabels &&
         mapLabels.length > 0 &&
         showMapLayers.roads &&
@@ -82,4 +78,3 @@ export function MapLayers() {
     </group>
   );
 }
-
