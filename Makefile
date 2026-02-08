@@ -67,7 +67,7 @@ backend: ## [LOCAL] Run Go backend binary directly on your machine
 		TILE_SERVER_URL=http://localhost:8080 \
 		REDIS_URL=localhost:6379 \
 		GIN_MODE=debug \
-		go run cmd/server/main.go
+		go run main.go
 
 dev: preflight ## Start development environment (all backend services)
 	@echo "$(GREEN)Starting development environment...$(NC)"
