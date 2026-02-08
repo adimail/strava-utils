@@ -57,14 +57,24 @@ export function useMapData() {
       const gridOriginX = topLeft.x;
       const gridOriginZ = -topLeft.y;
 
+      const bounds = {
+        minX: gridOriginX,
+        maxX: gridOriginX + widthMeters,
+        minZ: gridOriginZ,
+        maxZ: gridOriginZ + heightMeters,
+      };
+
       const res = elevationGrid!.resolution;
       const stepX = widthMeters / (res - 1);
       const stepZ = heightMeters / (res - 1);
 
       function drape(geo: { lat: number; lon: number }, offset: number) {
         const cart = projection!.toCartesian(geo);
-        const sceneX = cart.x;
-        const sceneZ = -cart.y;
+        let sceneX = cart.x;
+        let sceneZ = -cart.y;
+
+        sceneX = Math.max(bounds.minX, Math.min(bounds.maxX, sceneX));
+        sceneZ = Math.max(bounds.minZ, Math.min(bounds.maxZ, sceneZ));
 
         const gridX = (sceneX - gridOriginX) / stepX;
         const gridZ = (sceneZ - gridOriginZ) / stepZ;
@@ -91,13 +101,35 @@ export function useMapData() {
         return { x: sceneX, y: h + offset, z: sceneZ };
       }
 
-      function isInsideBBox(geo: { lat: number; lon: number }) {
+      function isPointInside(geo: { lat: number; lon: number }) {
+        const cart = projection!.toCartesian(geo);
+        const x = cart.x;
+        const z = -cart.y;
         return (
-          geo.lat >= bbox!.minLat &&
-          geo.lat <= bbox!.maxLat &&
-          geo.lon >= bbox!.minLon &&
-          geo.lon <= bbox!.maxLon
+          x >= bounds.minX &&
+          x <= bounds.maxX &&
+          z >= bounds.minZ &&
+          z <= bounds.maxZ
         );
+      }
+
+      function isSegmentVisible(
+        p1: { lat: number; lon: number },
+        p2: { lat: number; lon: number },
+      ) {
+        const c1 = projection!.toCartesian(p1);
+        const c2 = projection!.toCartesian(p2);
+        const x1 = c1.x;
+        const z1 = -c1.y;
+        const x2 = c2.x;
+        const z2 = -c2.y;
+
+        if (x1 < bounds.minX && x2 < bounds.minX) return false;
+        if (x1 > bounds.maxX && x2 > bounds.maxX) return false;
+        if (z1 < bounds.minZ && z2 < bounds.minZ) return false;
+        if (z1 > bounds.maxZ && z2 > bounds.maxZ) return false;
+
+        return true;
       }
 
       for (let x = tStart.x; x <= tEnd.x; x++) {
@@ -119,7 +151,6 @@ export function useMapData() {
                 const geom = feature.loadGeometry();
                 const props = feature.properties;
 
-                // Fix: Explicitly cast props.name to String
                 if (labelType && props.name && geom.length > 0) {
                   const firstRing = geom[0];
                   const midIdx = Math.floor(firstRing.length / 2);
@@ -130,7 +161,7 @@ export function useMapData() {
                     firstRing[midIdx].y,
                     zoom,
                   );
-                  if (isInsideBBox(midGeo)) {
+                  if (isPointInside(midGeo)) {
                     const pos = drape(midGeo, offset + 5);
                     labels.push({
                       text: String(props.name),
@@ -156,7 +187,9 @@ export function useMapData() {
                       ring[p + 1].y,
                       zoom,
                     );
-                    if (!isInsideBBox(p1Geo) && !isInsideBBox(p2Geo)) continue;
+
+                    if (!isSegmentVisible(p1Geo, p2Geo)) continue;
+
                     const p1Scene = drape(p1Geo, offset);
                     const p2Scene = drape(p2Geo, offset);
                     targetArr.push(p1Scene.x, p1Scene.y, p1Scene.z);
@@ -172,7 +205,7 @@ export function useMapData() {
             processLayer("buildings", buildingPoints, 3.0);
             processLayer("pois", poiPoints, 5.0, "poi");
           } catch (e) {
-            // Tile fetch errors are expected at boundaries
+            // expected
           }
         }
       }
@@ -201,4 +234,3 @@ export function useMapData() {
     staleTime: Infinity,
   });
 }
-
