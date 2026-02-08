@@ -48,19 +48,34 @@ func (s *Service) GetRouteGeometry(ctx context.Context, id string, config RouteC
 			continue
 		}
 
+		// Calculate 2D normals in the projection plane
 		nx := (-dy / dist) * (width / 2)
 		ny := (dx / dist) * (width / 2)
 
-		z := float32((p1.Ele * exag) + config.RouteHeight)
+		// Calculate elevation (Y in 3D)
+		ele1 := (p1.Ele * exag) + config.RouteHeight
+		ele2 := (p2.Ele * exag) + config.RouteHeight
+
+		// Swizzle coordinates to match Frontend/Three.js
+		// Backend X -> Frontend X
+		// Backend Y -> Frontend -Z (North is negative Z)
+		// Elevation -> Frontend Y (Up)
+
+		v1x, v1y, v1z := float32(p1.X+nx), float32(ele1), float32(-(p1.Y + ny))
+		v2x, v2y, v2z := float32(p1.X-nx), float32(ele1), float32(-(p1.Y - ny))
+		v3x, v3y, v3z := float32(p2.X+nx), float32(ele2), float32(-(p2.Y + ny))
+		v4x, v4y, v4z := float32(p2.X-nx), float32(ele2), float32(-(p2.Y - ny))
 
 		baseIdx := uint32(len(vertices) / 3)
 
-		vertices = append(vertices, float32(p1.X+nx), float32(p1.Y+ny), z)
-		vertices = append(vertices, float32(p1.X-nx), float32(p1.Y-ny), z)
-		vertices = append(vertices, float32(p2.X+nx), float32(p2.Y+ny), z)
-		vertices = append(vertices, float32(p2.X-nx), float32(p2.Y-ny), z)
+		vertices = append(vertices, v1x, v1y, v1z)
+		vertices = append(vertices, v2x, v2y, v2z)
+		vertices = append(vertices, v3x, v3y, v3z)
+		vertices = append(vertices, v4x, v4y, v4z)
 
+		// Triangle 1
 		indices = append(indices, baseIdx, baseIdx+1, baseIdx+2)
+		// Triangle 2
 		indices = append(indices, baseIdx+1, baseIdx+3, baseIdx+2)
 	}
 

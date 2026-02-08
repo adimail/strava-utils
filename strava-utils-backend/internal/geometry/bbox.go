@@ -5,10 +5,12 @@ import (
 )
 
 type BBox struct {
-	MinLat float64 `json:"minLat"`
-	MaxLat float64 `json:"maxLat"`
-	MinLon float64 `json:"minLon"`
-	MaxLon float64 `json:"maxLon"`
+	MinLat    float64 `json:"minLat"`
+	MaxLat    float64 `json:"maxLat"`
+	MinLon    float64 `json:"minLon"`
+	MaxLon    float64 `json:"maxLon"`
+	CenterLat float64 `json:"centerLat"`
+	CenterLon float64 `json:"centerLon"`
 }
 
 func NewBBox() *BBox {
@@ -25,15 +27,27 @@ func (b *BBox) Extend(lat, lon float64) {
 	b.MaxLon = math.Max(b.MaxLon, lon)
 }
 
+func (b *BBox) AddPadding(paddingPercent float64) {
+	latSpan := b.MaxLat - b.MinLat
+	lonSpan := b.MaxLon - b.MinLon
+
+	b.MinLat -= latSpan * paddingPercent
+	b.MaxLat += latSpan * paddingPercent
+	b.MinLon -= lonSpan * paddingPercent
+	b.MaxLon += lonSpan * paddingPercent
+
+	b.CenterLat = (b.MinLat + b.MaxLat) / 2
+	b.CenterLon = (b.MinLon + b.MaxLon) / 2
+}
+
 func (b *BBox) Center() (float64, float64) {
 	return (b.MinLat + b.MaxLat) / 2, (b.MinLon + b.MaxLon) / 2
 }
 
-// GetTileRange calculates Min/Max X and Y tile coordinates for a zoom level
 func (b *BBox) GetTileRange(z int) (minX, maxX, minY, maxY int) {
 	minX = lonToTileX(b.MinLon, z)
 	maxX = lonToTileX(b.MaxLon, z)
-	minY = latToTileY(b.MaxLat, z) // Max Lat is Min Y (top)
+	minY = latToTileY(b.MaxLat, z)
 	maxY = latToTileY(b.MinLat, z)
 
 	if minX > maxX {
@@ -53,7 +67,6 @@ func latToTileY(lat float64, z int) int {
 	return int(math.Floor((1.0 - math.Log(math.Tan(lat*math.Pi/180.0)+1.0/math.Cos(lat*math.Pi/180.0))/math.Pi) / 2.0 * math.Pow(2.0, float64(z))))
 }
 
-// TileToLonLat returns the NW corner of the tile
 func TileToLonLat(z, x, y int) (float64, float64) {
 	n := math.Pow(2.0, float64(z))
 	lon := float64(x)/n*360.0 - 180.0

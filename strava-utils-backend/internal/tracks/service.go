@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"github.com/adimail/strava-utils-backend/internal/clients"
 	"github.com/adimail/strava-utils-backend/internal/geometry"
@@ -52,26 +53,27 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte) (*TrackData, e
 	id := uuid.New().String()
 
 	bbox := geometry.NewBBox()
+	for _, p := range rawPoints {
+		bbox.Extend(p.Lat, p.Lon)
+	}
+	bbox.AddPadding(0.1)
+
+	cLat, cLon := bbox.Center()
+	proj := geometry.NewProjectionSystem(cLat, cLon)
+
 	var points []TrackPoint
 	var statsPoints [][3]float64
 
 	for _, p := range rawPoints {
-		bbox.Extend(p.Lat, p.Lon)
+		x, y := proj.Forward(p.Lat, p.Lon)
 		points = append(points, TrackPoint{
 			Lat: p.Lat,
 			Lon: p.Lon,
 			Ele: p.Ele,
+			X:   x,
+			Y:   y,
 		})
-	}
-
-	_, clon := bbox.Center()
-	proj := geometry.NewProjectionSystem(clon)
-
-	for i := range points {
-		x, y := proj.Forward(points[i].Lat, points[i].Lon)
-		points[i].X = x
-		points[i].Y = y
-		statsPoints = append(statsPoints, [3]float64{x, y, points[i].Ele})
+		statsPoints = append(statsPoints, [3]float64{x, y, p.Ele})
 	}
 
 	minX, minY := proj.Forward(bbox.MinLat, bbox.MinLon)
@@ -136,21 +138,39 @@ func (s *Service) GetFullTerrainGrid(ctx context.Context, id string, resolution 
 }
 
 func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, resolution int) ([]float64, error) {
-	minX, minY := track.ProjectedBounds.MinX, track.ProjectedBounds.MinY
-	maxX, maxY := track.ProjectedBounds.MaxX, track.ProjectedBounds.MaxY
+	// Frontend logic:
+	// topLeft = (maxLat, minLon)
+	// topRight = (maxLat, maxLon)
+	// bottomLeft = (minLat, minLon)
+	// Grid Origin is Top-Left (North-West)
+	// Z axis in 3D is -Y in projection
 
-	stepX := (maxX - minX) / float64(resolution-1)
-	stepY := (maxY - minY) / float64(resolution-1)
+	topLeftX, topLeftY := track.Projection.Forward(track.BBox.MaxLat, track.BBox.MinLon)
+	topRightX, _ := track.Projection.Forward(track.BBox.MaxLat, track.BBox.MaxLon)
+	_, bottomLeftY := track.Projection.Forward(track.BBox.MinLat, track.BBox.MinLon)
+
+	widthMeters := math.Abs(topRightX - topLeftX)
+	heightMeters := math.Abs(bottomLeftY - topLeftY)
+
+	gridOriginX := topLeftX
+	gridOriginY := topLeftY
+
+	stepX := widthMeters / float64(resolution-1)
+	stepY := heightMeters / float64(resolution-1)
 
 	totalPoints := resolution * resolution
 	locations := make([][2]float64, totalPoints)
 
 	for i := 0; i < totalPoints; i++ {
-		ix := i % resolution
-		iy := i / resolution
-		curX := minX + float64(ix)*stepX
-		curY := minY + float64(iy)*stepY
-		lat, lon := track.Projection.Inverse(curX, curY)
+		row := i / resolution
+		col := i % resolution
+
+		// Cartesian X
+		x := gridOriginX + float64(col)*stepX
+		// Cartesian Y (Projection Y is North, so we subtract stepY to go South)
+		y := gridOriginY - float64(row)*stepY
+
+		lat, lon := track.Projection.Inverse(x, y)
 		locations[i] = [2]float64{lat, lon}
 	}
 

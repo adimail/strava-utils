@@ -106,14 +106,20 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 		return nil, err
 	}
 
-	pMinX, pMinY := track.Projection.Forward(track.BBox.MinLat, track.BBox.MinLon)
-	pMaxX, pMaxY := track.Projection.Forward(track.BBox.MaxLat, track.BBox.MaxLon)
-	width := pMaxX - pMinX
-	height := pMaxY - pMinY
+	// Calculate bounds in local Cartesian space
+	pTopLeftX, pTopLeftY := track.Projection.Forward(track.BBox.MaxLat, track.BBox.MinLon)
+	pTopRightX, _ := track.Projection.Forward(track.BBox.MaxLat, track.BBox.MaxLon)
+	_, pBottomLeftY := track.Projection.Forward(track.BBox.MinLat, track.BBox.MinLon)
+
+	width := math.Abs(pTopRightX - pTopLeftX)
+	height := math.Abs(pBottomLeftY - pTopLeftY)
+
+	originX := pTopLeftX
+	originY := pTopLeftY
 
 	getZ := func(px, py float64) float32 {
-		nx := (px - pMinX) / width
-		ny := (py - pMinY) / height
+		nx := (px - originX) / width
+		ny := (originY - py) / height // Inverted Y for grid lookup
 
 		if nx < 0 || nx > 1 || ny < 0 || ny > 1 {
 			return 0
@@ -244,7 +250,8 @@ func buildMeshFromOrb(geoms []orb.Geometry, track *TrackData, getZ func(float64,
 				if z != 0 {
 					valid = true
 				}
-				vertices = append(vertices, float32(p[0]), float32(p[1]), z)
+				// Swizzle: X=x, Y=ele, Z=-y
+				vertices = append(vertices, float32(p[0]), z, float32(-p[1]))
 			}
 
 			if valid {

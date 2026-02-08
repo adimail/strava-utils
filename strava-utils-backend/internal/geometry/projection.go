@@ -7,17 +7,18 @@ import (
 type ProjectionSystem struct {
 	CentralLon float64 `json:"centralLon"`
 	UTMZone    int     `json:"utmZone"`
+	OriginX    float64 `json:"originX"`
+	OriginY    float64 `json:"originY"`
 }
 
-func NewProjectionSystem(lon float64) *ProjectionSystem {
-	// Clamp lon to -180, 180 to avoid issues
-	if lon < -180 {
-		lon = -180
-	} else if lon > 180 {
-		lon = 180
+func NewProjectionSystem(centerLat, centerLon float64) *ProjectionSystem {
+	if centerLon < -180 {
+		centerLon = -180
+	} else if centerLon > 180 {
+		centerLon = 180
 	}
 
-	zone := int(math.Floor((lon+180)/6)) + 1
+	zone := int(math.Floor((centerLon+180)/6)) + 1
 	if zone > 60 {
 		zone = 60
 	}
@@ -25,20 +26,34 @@ func NewProjectionSystem(lon float64) *ProjectionSystem {
 		zone = 1
 	}
 
-	return &ProjectionSystem{
+	ps := &ProjectionSystem{
 		CentralLon: float64((zone-1)*6 - 180 + 3),
 		UTMZone:    zone,
 	}
+
+	absX, absY := ps.forwardRaw(centerLat, centerLon)
+	ps.OriginX = absX
+	ps.OriginY = absY
+
+	return ps
 }
 
 func (p *ProjectionSystem) Forward(lat, lon float64) (float64, float64) {
+	absX, absY := p.forwardRaw(lat, lon)
+	return absX - p.OriginX, absY - p.OriginY
+}
+
+func (p *ProjectionSystem) Inverse(x, y float64) (float64, float64) {
+	return p.inverseRaw(x+p.OriginX, y+p.OriginY)
+}
+
+func (p *ProjectionSystem) forwardRaw(lat, lon float64) (float64, float64) {
 	const (
 		a  = 6378137.0
 		f  = 1 / 298.257223563
 		k0 = 0.9996
 	)
 
-	// Clamp lat to avoid poles singularity
 	if lat > 89.5 {
 		lat = 89.5
 	}
@@ -74,7 +89,7 @@ func (p *ProjectionSystem) Forward(lat, lon float64) (float64, float64) {
 	return x + 500000, y
 }
 
-func (p *ProjectionSystem) Inverse(x, y float64) (float64, float64) {
+func (p *ProjectionSystem) inverseRaw(x, y float64) (float64, float64) {
 	const (
 		a  = 6378137.0
 		f  = 1 / 298.257223563
@@ -103,7 +118,6 @@ func (p *ProjectionSystem) Inverse(x, y float64) (float64, float64) {
 	xiPrime := xi - (beta[0]*math.Sin(2*xi)*math.Cosh(2*eta) + beta[1]*math.Sin(4*xi)*math.Cosh(4*eta) + beta[2]*math.Sin(6*xi)*math.Cosh(6*eta))
 	etaPrime := eta - (beta[0]*math.Cos(2*xi)*math.Sinh(2*eta) + beta[1]*math.Cos(4*xi)*math.Sinh(4*eta) + beta[2]*math.Cos(6*xi)*math.Sinh(6*eta))
 
-	// Safety clamp for Asin
 	sinChiVal := math.Sin(xiPrime) / math.Cosh(etaPrime)
 	if sinChiVal > 1.0 {
 		sinChiVal = 1.0
