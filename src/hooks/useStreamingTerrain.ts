@@ -62,14 +62,17 @@ export function useStreamingTerrain({ bbox, resolution, enabled = true }: any) {
       // After all chunks loaded, drape the route
       const grid = useAppStore.getState().elevationGrid;
       const minEle = useAppStore.getState().minElevation;
-      const vertEx = useAppStore.getState().settings.verticalExaggeration;
+      const { verticalExaggeration, routeHeight, routeWidth } =
+        useAppStore.getState().settings;
       const drapedRoute = projectRouteToTerrain(
         track.points,
         projection,
         grid,
         bbox,
         minEle,
-        vertEx,
+        verticalExaggeration,
+        routeHeight,
+        routeWidth,
       );
 
       setGeometries(terrainGeometry, drapedRoute);

@@ -12,8 +12,6 @@ export function Scene() {
       shadows
       gl={{ localClippingEnabled: true }}
     >
-      {/* <CameraController /> */}
-
       <ambientLight intensity={0.4} />
       <directionalLight
         position={[100, 500, 100]}
@@ -50,4 +48,3 @@ export function Scene() {
     </Canvas>
   );
 }
-

@@ -105,6 +105,8 @@ export function ControlPanel() {
         computedBbox,
         parsedTrack.stats.minEle,
         settings.verticalExaggeration,
+        settings.routeHeight,
+        settings.routeWidth,
       );
       setGeometries(terrainGeo, routeGeo);
       navigate({ to: "/editor" });
@@ -139,6 +141,8 @@ export function ControlPanel() {
           bbox,
           minElevation,
           settings.verticalExaggeration,
+          settings.routeHeight,
+          settings.routeWidth,
         );
 
         setGeometries(terrainGeo, routeGeo);
@@ -262,6 +266,44 @@ export function ControlPanel() {
                 "verticalExaggeration",
                 parseFloat(e.target.value),
               )
+            }
+            className="w-full accent-brand h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
+          />
+        </div>
+        <div className="space-y-3">
+          <div className="flex justify-between">
+            <label className="text-xs text-text-secondary">Route Height</label>
+            <span className="text-xs font-mono text-brand">
+              {settings.routeHeight.toFixed(0)}m
+            </span>
+          </div>
+          <input
+            type="range"
+            min="1"
+            max="100"
+            step="1"
+            value={settings.routeHeight}
+            onChange={(e) =>
+              updateSetting("routeHeight", parseFloat(e.target.value))
+            }
+            className="w-full accent-brand h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
+          />
+        </div>
+        <div className="space-y-3">
+          <div className="flex justify-between">
+            <label className="text-xs text-text-secondary">Route Width</label>
+            <span className="text-xs font-mono text-brand">
+              {settings.routeWidth.toFixed(0)}m
+            </span>
+          </div>
+          <input
+            type="range"
+            min="1"
+            max="50"
+            step="1"
+            value={settings.routeWidth}
+            onChange={(e) =>
+              updateSetting("routeWidth", parseFloat(e.target.value))
             }
             className="w-full accent-brand h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
           />

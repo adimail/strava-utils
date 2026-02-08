@@ -1,68 +1,68 @@
 import * as THREE from "three";
 import { useAppStore } from "@/store/useAppStore";
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useMemo, useEffect, useRef } from "react";
 
 export function TerrainMesh() {
-  const geometry = useAppStore((s) => s.terrainGeometry);
-  const isTerrainReady = useAppStore((s) => s.isTerrainReady);
-  const elevationGrid = useAppStore((s) => s.elevationGrid);
-  const minElevation = useAppStore((s) => s.minElevation);
-  const settings = useAppStore((s) => s.settings);
+  const meshRef = useRef<THREE.Mesh>(null!);
+  const {
+    terrainGeometry,
+    elevationGrid,
+    minElevation,
+    settings,
+    isTerrainReady,
+  } = useAppStore();
 
-  const animatedExaggeration = useRef(settings.verticalExaggeration);
-  const animatedBaseThickness = useRef(settings.exaggeration);
+  const material = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x333333,
+        roughness: 0.8,
+        metalness: 0.2,
+        flatShading: true,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
 
-  const material = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
-      color: 0x333333,
-      roughness: 0.8,
-      metalness: 0.2,
-      flatShading: true,
-      side: THREE.DoubleSide,
-    });
-  }, []);
+  useEffect(() => {
+    if (
+      !meshRef.current ||
+      !terrainGeometry ||
+      !elevationGrid ||
+      !isTerrainReady
+    )
+      return;
 
-  useFrame((_, delta) => {
-    if (!geometry || !elevationGrid || !isTerrainReady) return;
+    const pos = terrainGeometry.attributes.position as THREE.BufferAttribute;
+    const topCount = pos.count / 2;
+    const floorY = minElevation - settings.exaggeration;
 
-    animatedExaggeration.current = THREE.MathUtils.lerp(
-      animatedExaggeration.current,
-      settings.verticalExaggeration,
-      delta * 5,
-    );
-    animatedBaseThickness.current = THREE.MathUtils.lerp(
-      animatedBaseThickness.current,
-      settings.exaggeration,
-      delta * 5,
-    );
-
-    const pos = geometry.attributes.position as THREE.BufferAttribute;
-    const topSurfacePointCount = pos.count / 2;
-    const floorY = minElevation - animatedBaseThickness.current;
-
-    for (let i = 0; i < topSurfacePointCount; i++) {
-      const rawH = elevationGrid.data[i];
+    for (let i = 0; i < topCount; i++) {
       const h =
-        minElevation + (rawH - minElevation) * animatedExaggeration.current;
+        minElevation +
+        (elevationGrid.data[i] - minElevation) * settings.verticalExaggeration;
       pos.setY(i, h);
-      pos.setY(topSurfacePointCount + i, floorY);
+      pos.setY(topCount + i, floorY);
     }
 
     pos.needsUpdate = true;
-    geometry.computeVertexNormals();
-  });
+    terrainGeometry.computeVertexNormals();
+  }, [
+    settings.verticalExaggeration,
+    settings.exaggeration,
+    isTerrainReady,
+    elevationGrid?.completedChunks,
+  ]);
 
-  if (!geometry || !isTerrainReady) return null;
+  if (!terrainGeometry || !isTerrainReady) return null;
 
   return (
     <mesh
-      key={geometry.uuid}
-      geometry={geometry}
+      ref={meshRef}
+      geometry={terrainGeometry}
       material={material}
       receiveShadow
       castShadow
     />
   );
 }
-

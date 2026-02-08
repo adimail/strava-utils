@@ -62,6 +62,8 @@ interface AppState {
     padding: number;
     baseHeight: number;
     verticalExaggeration: number;
+    routeHeight: number;
+    routeWidth: number;
   };
   isDrawerOpen: boolean;
   isCameraLocked: boolean;
@@ -137,6 +139,8 @@ export const useAppStore = create<AppState>((set) => ({
     padding: 0.1,
     baseHeight: 20,
     verticalExaggeration: 1,
+    routeHeight: 10,
+    routeWidth: 15,
   },
   isDrawerOpen: false,
   isCameraLocked: false,
