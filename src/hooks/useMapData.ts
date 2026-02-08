@@ -27,7 +27,6 @@ export function useMapData() {
       bbox?.minLat,
       isTerrainReady,
       elevationGrid?.completedChunks,
-      settings.verticalExaggeration,
     ],
     enabled: !!bbox && !!projection && !!elevationGrid && isTerrainReady,
     queryFn: async () => {
@@ -35,107 +34,74 @@ export function useMapData() {
       const tStart = latLngToTile(bbox!.maxLat, bbox!.minLon, zoom);
       const tEnd = latLngToTile(bbox!.minLat, bbox!.maxLon, zoom);
 
-      const roadPoints: number[] = [];
-      const waterPoints: number[] = [];
-      const landusePoints: number[] = [];
-      const buildingPoints: number[] = [];
-      const poiPoints: number[] = [];
+      const layersData: Record<
+        string,
+        { points: number[]; rawElevations: number[]; featureOffsets: number[] }
+      > = {
+        roads: { points: [], rawElevations: [], featureOffsets: [] },
+        water: { points: [], rawElevations: [], featureOffsets: [] },
+        landuse: { points: [], rawElevations: [], featureOffsets: [] },
+        buildings: { points: [], rawElevations: [], featureOffsets: [] },
+        pois: { points: [], rawElevations: [], featureOffsets: [] },
+      };
       const labels: MapLabel[] = [];
 
-      const topLeft = projection!.toCartesian({
-        lat: bbox!.maxLat,
-        lon: bbox!.minLon,
-      });
-      const topRight = projection!.toCartesian({
-        lat: bbox!.maxLat,
-        lon: bbox!.maxLon,
-      });
-      const bottomLeft = projection!.toCartesian({
-        lat: bbox!.minLat,
-        lon: bbox!.minLon,
-      });
-
-      const widthMeters = Math.abs(topRight.x - topLeft.x);
-      const heightMeters = Math.abs(bottomLeft.y - topLeft.y);
-      const gridOriginX = topLeft.x;
-      const gridOriginZ = -topLeft.y;
-
-      const bounds = {
-        minX: gridOriginX,
-        maxX: gridOriginX + widthMeters,
-        minZ: gridOriginZ,
-        maxZ: gridOriginZ + heightMeters,
-      };
-
       const res = elevationGrid!.resolution;
+      const widthMeters =
+        projection!.toCartesian({ lat: bbox!.maxLat, lon: bbox!.maxLon }).x -
+        projection!.toCartesian({ lat: bbox!.maxLat, lon: bbox!.minLon }).x;
+      const heightMeters =
+        projection!.toCartesian({ lat: bbox!.maxLat, lon: bbox!.minLon }).y -
+        projection!.toCartesian({ lat: bbox!.minLat, lon: bbox!.minLon }).y;
+      const gridOriginX = projection!.toCartesian({
+        lat: bbox!.maxLat,
+        lon: bbox!.minLon,
+      }).x;
+      const gridOriginZ = -projection!.toCartesian({
+        lat: bbox!.maxLat,
+        lon: bbox!.minLon,
+      }).y;
       const stepX = widthMeters / (res - 1);
       const stepZ = heightMeters / (res - 1);
 
       function drape(geo: { lat: number; lon: number }, offset: number) {
         const cart = projection!.toCartesian(geo);
-        let sceneX = cart.x;
-        let sceneZ = -cart.y;
-
-        sceneX = Math.max(bounds.minX, Math.min(bounds.maxX, sceneX));
-        sceneZ = Math.max(bounds.minZ, Math.min(bounds.maxZ, sceneZ));
+        const sceneX = cart.x;
+        const sceneZ = -cart.y;
 
         const gridX = (sceneX - gridOriginX) / stepX;
         const gridZ = (sceneZ - gridOriginZ) / stepZ;
 
-        const col0 = Math.max(0, Math.min(res - 2, Math.floor(gridX)));
-        const row0 = Math.max(0, Math.min(res - 2, Math.floor(gridZ)));
-        const col1 = col0 + 1;
-        const row1 = row0 + 1;
+        const col0 = Math.floor(gridX);
+        const row0 = Math.floor(gridZ);
+
+        if (col0 < 0 || col0 >= res - 1 || row0 < 0 || row0 >= res - 1) {
+          const rawH = minElevation;
+          const y =
+            minElevation +
+            (rawH - minElevation) * settings.verticalExaggeration;
+          return { x: sceneX, y: y + offset, z: sceneZ, rawH };
+        }
 
         const tx = gridX - col0;
         const ty = gridZ - row0;
 
         const h00 = elevationGrid!.data[row0 * res + col0];
-        const h10 = elevationGrid!.data[row0 * res + col1];
-        const h01 = elevationGrid!.data[row1 * res + col0];
-        const h11 = elevationGrid!.data[row1 * res + col1];
+        const h10 = elevationGrid!.data[row0 * res + col0 + 1];
+        const h01 = elevationGrid!.data[(row0 + 1) * res + col0];
+        const h11 = elevationGrid!.data[(row0 + 1) * res + col0 + 1];
 
         const rawH =
           (1 - tx) * (1 - ty) * h00 +
           tx * (1 - ty) * h10 +
           (1 - tx) * ty * h01 +
           tx * ty * h11;
+        const y =
+          minElevation +
+          (rawH - minElevation) * settings.verticalExaggeration +
+          offset;
 
-        const h =
-          minElevation + (rawH - minElevation) * settings.verticalExaggeration;
-
-        return { x: sceneX, y: h + offset, z: sceneZ };
-      }
-
-      function isPointInside(geo: { lat: number; lon: number }) {
-        const cart = projection!.toCartesian(geo);
-        const x = cart.x;
-        const z = -cart.y;
-        return (
-          x >= bounds.minX &&
-          x <= bounds.maxX &&
-          z >= bounds.minZ &&
-          z <= bounds.maxZ
-        );
-      }
-
-      function isSegmentVisible(
-        p1: { lat: number; lon: number },
-        p2: { lat: number; lon: number },
-      ) {
-        const c1 = projection!.toCartesian(p1);
-        const c2 = projection!.toCartesian(p2);
-        const x1 = c1.x;
-        const z1 = -c1.y;
-        const x2 = c2.x;
-        const z2 = -c2.y;
-
-        if (x1 < bounds.minX && x2 < bounds.minX) return false;
-        if (x1 > bounds.maxX && x2 > bounds.maxX) return false;
-        if (z1 < bounds.minZ && z2 < bounds.minZ) return false;
-        if (z1 > bounds.maxZ && z2 > bounds.maxZ) return false;
-
-        return true;
+        return { x: sceneX, y, z: sceneZ, rawH };
       }
 
       for (let x = tStart.x; x <= tEnd.x; x++) {
@@ -145,7 +111,11 @@ export function useMapData() {
 
             const processLayer = (
               layerName: string,
-              targetArr: number[],
+              targetData: {
+                points: number[];
+                rawElevations: number[];
+                featureOffsets: number[];
+              },
               offset: number,
               labelType: "road" | "place" | "poi" | null = null,
             ) => {
@@ -155,27 +125,6 @@ export function useMapData() {
               for (let i = 0; i < layer.length; i++) {
                 const feature = layer.feature(i);
                 const geom = feature.loadGeometry();
-                const props = feature.properties;
-
-                if (labelType && props.name && geom.length > 0) {
-                  const firstRing = geom[0];
-                  const midIdx = Math.floor(firstRing.length / 2);
-                  const midGeo = tileLocalToGeo(
-                    x,
-                    y,
-                    firstRing[midIdx].x,
-                    firstRing[midIdx].y,
-                    zoom,
-                  );
-                  if (isPointInside(midGeo)) {
-                    const pos = drape(midGeo, offset + 5);
-                    labels.push({
-                      text: String(props.name),
-                      position: pos,
-                      type: labelType,
-                    });
-                  }
-                }
 
                 geom.forEach((ring: any) => {
                   for (let p = 0; p < ring.length - 1; p++) {
@@ -194,49 +143,65 @@ export function useMapData() {
                       zoom,
                     );
 
-                    if (!isSegmentVisible(p1Geo, p2Geo)) continue;
-
                     const p1Scene = drape(p1Geo, offset);
                     const p2Scene = drape(p2Geo, offset);
-                    targetArr.push(p1Scene.x, p1Scene.y, p1Scene.z);
-                    targetArr.push(p2Scene.x, p2Scene.y, p2Scene.z);
+
+                    targetData.points.push(p1Scene.x, p1Scene.y, p1Scene.z);
+                    targetData.rawElevations.push(p1Scene.rawH);
+                    targetData.featureOffsets.push(offset);
+
+                    targetData.points.push(p2Scene.x, p2Scene.y, p2Scene.z);
+                    targetData.rawElevations.push(p2Scene.rawH);
+                    targetData.featureOffsets.push(offset);
                   }
                 });
               }
             };
-
-            processLayer("transportation", roadPoints, 1.5, "road");
-            processLayer("water", waterPoints, 0.8);
-            processLayer("landuse", landusePoints, 0.5);
-            processLayer("buildings", buildingPoints, 3.0);
-            processLayer("pois", poiPoints, 5.0, "poi");
+            processLayer("transportation", layersData.roads, 1.5, "road");
+            processLayer("water", layersData.water, 0.8);
+            processLayer("landuse", layersData.landuse, 0.5);
+            processLayer("buildings", layersData.buildings, 3.0);
+            processLayer("pois", layersData.pois, 5.0, "poi");
           } catch (e) {
             // expected
           }
         }
       }
 
-      const createBufferGeo = (points: number[]) => {
+      const createBufferGeo = (data: {
+        points: number[];
+        rawElevations: number[];
+        featureOffsets: number[];
+      }) => {
         const geo = new THREE.BufferGeometry();
-        if (points.length > 0) {
+        if (data.points.length > 0) {
           geo.setAttribute(
             "position",
-            new THREE.Float32BufferAttribute(points, 3),
+            new THREE.Float32BufferAttribute(data.points, 3),
+          );
+          geo.setAttribute(
+            "rawElevation",
+            new THREE.Float32BufferAttribute(data.rawElevations, 1),
+          );
+          geo.setAttribute(
+            "featureOffset",
+            new THREE.Float32BufferAttribute(data.featureOffsets, 1),
           );
         }
         return geo;
       };
 
       setMapGeometries({
-        roads: createBufferGeo(roadPoints),
-        water: createBufferGeo(waterPoints),
-        landuse: createBufferGeo(landusePoints),
-        buildings: createBufferGeo(buildingPoints),
-        pois: createBufferGeo(poiPoints),
+        roads: createBufferGeo(layersData.roads),
+        water: createBufferGeo(layersData.water),
+        landuse: createBufferGeo(layersData.landuse),
+        buildings: createBufferGeo(layersData.buildings),
+        pois: createBufferGeo(layersData.pois),
       });
       setMapLabels(labels);
       return true;
     },
     staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }

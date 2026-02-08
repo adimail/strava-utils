@@ -9,7 +9,6 @@ import { computeBoundingBox } from "@/processors/gpx/computeBoundingBox";
 import { ProjectionSystem } from "@/processors/projection/coordinateTransform";
 import { generateTerrainGeometry } from "@/processors/terrain/generateTerrainGeometry";
 import { projectRouteToTerrain } from "@/processors/route/projectRouteToTerrain";
-import { updateTerrainIndices } from "@/processors/terrain/updateTerrainIndices";
 import { exportStl } from "@/processors/mesh/exportStl";
 import * as THREE from "three";
 import { toast } from "react-hot-toast";
@@ -120,14 +119,19 @@ export function ControlPanel() {
 
   const handleUpdateSetting = (key: keyof typeof settings, value: number) => {
     updateSetting(key, value);
-    if (track && bbox && projection && terrainGeometry) {
-      if (key === "resolution") {
+
+    if (key === "resolution" && track && bbox && projection) {
+      setProcessing(true);
+      const toastId = toast.loading("Rebuilding mesh...");
+
+      setTimeout(() => {
         const terrainGeo = generateTerrainGeometry(null, projection, bbox, {
           resolution: value,
           baseThickness: settings.exaggeration,
           minElevation: minElevation,
           verticalExaggeration: settings.verticalExaggeration,
         });
+
         const routeGeo = projectRouteToTerrain(
           track.points,
           projection,
@@ -136,34 +140,11 @@ export function ControlPanel() {
           minElevation,
           settings.verticalExaggeration,
         );
-        setGeometries(terrainGeo, routeGeo);
-      } else if (key === "exaggeration" || key === "verticalExaggeration") {
-        if (!elevationGrid) return;
-        const currentExaggeration =
-          key === "exaggeration" ? value : settings.exaggeration;
-        const currentVerticalExaggeration =
-          key === "verticalExaggeration"
-            ? value
-            : settings.verticalExaggeration;
 
-        updateTerrainIndices(
-          terrainGeometry,
-          Array.from({ length: elevationGrid.data.length }, (_, i) => i),
-          elevationGrid.data,
-          minElevation,
-          currentExaggeration,
-          currentVerticalExaggeration,
-        );
-        const routeGeo = projectRouteToTerrain(
-          track.points,
-          projection,
-          elevationGrid,
-          bbox,
-          minElevation,
-          currentVerticalExaggeration,
-        );
-        setGeometries(terrainGeometry, routeGeo);
-      }
+        setGeometries(terrainGeo, routeGeo);
+        setProcessing(false);
+        toast.success("Mesh updated", { id: toastId });
+      }, 50);
     }
   };
 
@@ -246,7 +227,7 @@ export function ControlPanel() {
               Base Thickness
             </label>
             <span className="text-xs font-mono text-brand">
-              {settings.exaggeration}m
+              {settings.exaggeration.toFixed(0)}m
             </span>
           </div>
           <input

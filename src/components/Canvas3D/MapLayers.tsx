@@ -1,6 +1,58 @@
 import { useAppStore } from "@/store/useAppStore";
 import { useMapData } from "@/hooks/useMapData";
 import { Text } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import * as THREE from "three";
+
+function AnimatedLayer({
+  geometry,
+  materialProps,
+}: {
+  geometry: THREE.BufferGeometry;
+  materialProps: any;
+}) {
+  const lineRef = useRef<THREE.LineSegments>(null!);
+  const { settings, minElevation } = useAppStore();
+  const animatedExaggeration = useRef(settings.verticalExaggeration);
+
+  useFrame((_, delta) => {
+    if (
+      !lineRef.current ||
+      !geometry.attributes.position ||
+      !geometry.attributes.rawElevation
+    ) {
+      return;
+    }
+
+    animatedExaggeration.current = THREE.MathUtils.lerp(
+      animatedExaggeration.current,
+      settings.verticalExaggeration,
+      delta * 5,
+    );
+
+    const pos = geometry.attributes.position as THREE.BufferAttribute;
+    const rawEle = geometry.attributes.rawElevation as THREE.BufferAttribute;
+    const offset = geometry.attributes.featureOffset as THREE.BufferAttribute;
+
+    for (let i = 0; i < pos.count; i++) {
+      const h_raw = rawEle.getX(i);
+      const h_offset = offset.getX(i);
+      const y =
+        minElevation +
+        (h_raw - minElevation) * animatedExaggeration.current +
+        h_offset;
+      pos.setY(i, y);
+    }
+    pos.needsUpdate = true;
+  });
+
+  return (
+    <lineSegments ref={lineRef} geometry={geometry}>
+      <lineBasicMaterial {...materialProps} />
+    </lineSegments>
+  );
+}
 
 export function MapLayers() {
   useMapData();
@@ -8,56 +60,42 @@ export function MapLayers() {
   const { mapGeometries, mapLabels, showMapLayers, layerStyles } =
     useAppStore();
 
-  const layerMaterialProps = {
+  const getMaterialProps = (style: { color: string; opacity: number }) => ({
+    color: style.color,
+    opacity: style.opacity,
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-  };
+  });
 
   return (
     <group>
       {mapGeometries.landuse && showMapLayers.landuse && (
-        <lineSegments geometry={mapGeometries.landuse}>
-          <lineBasicMaterial
-            color={layerStyles.landuse.color}
-            opacity={layerStyles.landuse.opacity}
-            {...layerMaterialProps}
-          />
-        </lineSegments>
+        <AnimatedLayer
+          geometry={mapGeometries.landuse}
+          materialProps={getMaterialProps(layerStyles.landuse)}
+        />
       )}
-
       {mapGeometries.water && showMapLayers.water && (
-        <lineSegments geometry={mapGeometries.water}>
-          <lineBasicMaterial
-            color={layerStyles.water.color}
-            opacity={layerStyles.water.opacity}
-            {...layerMaterialProps}
-          />
-        </lineSegments>
+        <AnimatedLayer
+          geometry={mapGeometries.water}
+          materialProps={getMaterialProps(layerStyles.water)}
+        />
       )}
-
       {mapGeometries.roads && showMapLayers.roads && (
-        <lineSegments geometry={mapGeometries.roads}>
-          <lineBasicMaterial
-            color={layerStyles.roads.color}
-            opacity={layerStyles.roads.opacity}
-            {...layerMaterialProps}
-          />
-        </lineSegments>
+        <AnimatedLayer
+          geometry={mapGeometries.roads}
+          materialProps={getMaterialProps(layerStyles.roads)}
+        />
       )}
-
       {mapGeometries.buildings && showMapLayers.buildings && (
-        <lineSegments geometry={mapGeometries.buildings}>
-          <lineBasicMaterial
-            color={layerStyles.buildings.color}
-            opacity={layerStyles.buildings.opacity}
-            {...layerMaterialProps}
-          />
-        </lineSegments>
+        <AnimatedLayer
+          geometry={mapGeometries.buildings}
+          materialProps={getMaterialProps(layerStyles.buildings)}
+        />
       )}
-
       {mapLabels &&
         mapLabels.length > 0 &&
         showMapLayers.roads &&
