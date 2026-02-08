@@ -5,7 +5,8 @@ export function updateTerrainIndices(
   indices: number[],
   elevations: Float32Array,
   minElevation: number,
-  baseThickness: number
+  baseThickness: number,
+  verticalExaggeration: number,
 ): void {
   const pos = geometry.attributes.position;
   const bottomOffset = pos.count / 2;
@@ -13,14 +14,16 @@ export function updateTerrainIndices(
 
   for (let i = 0; i < indices.length; i++) {
     const idx = indices[i];
-    const h = elevations[i];
+    const rawH = elevations[i];
+    const h = minElevation + (rawH - minElevation) * verticalExaggeration;
     pos.setY(idx, h);
   }
 
   for (let i = 0; i < bottomOffset; i++) {
     pos.setY(bottomOffset + i, floorY);
   }
-  
+
   pos.needsUpdate = true;
   geometry.computeVertexNormals();
 }
+
