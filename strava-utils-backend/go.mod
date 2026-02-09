@@ -7,7 +7,6 @@ toolchain go1.24.13
 require (
 	github.com/gin-gonic/gin v1.11.0
 	github.com/go-redis/redis/v8 v8.11.5
-	github.com/google/uuid v1.6.0
 	github.com/paulmach/orb v0.12.0
 	github.com/twpayne/go-gpx v1.5.0
 	golang.org/x/sync v0.16.0

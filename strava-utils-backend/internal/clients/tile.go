@@ -26,7 +26,6 @@ func NewTileClient() *TileClient {
 }
 
 func (c *TileClient) HealthCheck(ctx context.Context) error {
-	// Assuming tegola has a capabilities endpoint or just check root
 	req, err := http.NewRequestWithContext(ctx, "GET", c.BaseURL+"/capabilities", nil)
 	if err != nil {
 		return err
