@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui";
 import { ChevronRightSquare } from "lucide-react";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/(app)/")({
     component: LandingPage,
 });
 

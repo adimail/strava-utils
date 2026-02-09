@@ -8,13 +8,13 @@ type ProjectionSystem struct {
 	OriginLat float64 `json:"originLat"`
 	OriginLon float64 `json:"originLon"`
 	OriginAlt float64 `json:"originAlt"`
-	originX   float64
-	originY   float64
-	originZ   float64
-	sinLat    float64
-	cosLat    float64
-	sinLon    float64
-	cosLon    float64
+	OriginX   float64 `json:"originX"`
+	OriginY   float64 `json:"originY"`
+	OriginZ   float64 `json:"originZ"`
+	SinLat    float64 `json:"sinLat"`
+	CosLat    float64 `json:"cosLat"`
+	SinLon    float64 `json:"sinLon"`
+	CosLon    float64 `json:"cosLon"`
 }
 
 const (
@@ -32,12 +32,12 @@ func NewProjectionSystem(centerLat, centerLon float64) *ProjectionSystem {
 	latRad := centerLat * math.Pi / 180
 	lonRad := centerLon * math.Pi / 180
 
-	ps.sinLat = math.Sin(latRad)
-	ps.cosLat = math.Cos(latRad)
-	ps.sinLon = math.Sin(lonRad)
-	ps.cosLon = math.Cos(lonRad)
+	ps.SinLat = math.Sin(latRad)
+	ps.CosLat = math.Cos(latRad)
+	ps.SinLon = math.Sin(lonRad)
+	ps.CosLon = math.Cos(lonRad)
 
-	ps.originX, ps.originY, ps.originZ = geodeticToECEF(centerLat, centerLon, 0)
+	ps.OriginX, ps.OriginY, ps.OriginZ = geodeticToECEF(centerLat, centerLon, 0)
 
 	return ps
 }
@@ -45,24 +45,24 @@ func NewProjectionSystem(centerLat, centerLon float64) *ProjectionSystem {
 func (p *ProjectionSystem) Forward(lat, lon float64) (float64, float64) {
 	x, y, z := geodeticToECEF(lat, lon, 0)
 
-	dx := x - p.originX
-	dy := y - p.originY
-	dz := z - p.originZ
+	dx := x - p.OriginX
+	dy := y - p.OriginY
+	dz := z - p.OriginZ
 
-	east := -p.sinLon*dx + p.cosLon*dy
-	north := -p.sinLat*p.cosLon*dx - p.sinLat*p.sinLon*dy + p.cosLat*dz
+	east := -p.SinLon*dx + p.CosLon*dy
+	north := -p.SinLat*p.CosLon*dx - p.SinLat*p.SinLon*dy + p.CosLat*dz
 
 	return east, north
 }
 
 func (p *ProjectionSystem) Inverse(east, north float64) (float64, float64) {
-	dx := -p.sinLon*east - p.sinLat*p.cosLon*north
-	dy := p.cosLon*east - p.sinLat*p.sinLon*north
-	dz := p.cosLat * north
+	dx := -p.SinLon*east - p.SinLat*p.CosLon*north
+	dy := p.CosLon*east - p.SinLat*p.SinLon*north
+	dz := p.CosLat * north
 
-	x := p.originX + dx
-	y := p.originY + dy
-	z := p.originZ + dz
+	x := p.OriginX + dx
+	y := p.OriginY + dy
+	z := p.OriginZ + dz
 
 	return ecefToGeodetic(x, y, z)
 }

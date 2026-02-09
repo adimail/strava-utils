@@ -16,7 +16,10 @@ func ComputeHash(content []byte) string {
 	return hex.EncodeToString(hash[:])
 }
 
-func SendError(c *gin.Context, code int, message string) {
+func SendError(c *gin.Context, code int, message string, err error) {
+	if err != nil {
+		c.Error(err)
+	}
 	c.JSON(code, APIError{Error: message})
 }
 

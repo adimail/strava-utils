@@ -14,7 +14,7 @@ func SetupRouter(h *TracksHandler) *gin.Engine {
 	r.Use(CORSMiddleware())
 	r.Use(LoggerMiddleware())
 
-	v1 := r.Group("/api/v1/")
+	v1 := r.Group("")
 	{
 		v1.GET("/tracks", h.ListTracks)
 		v1.POST("/tracks", h.UploadTrack)
@@ -38,6 +38,7 @@ func (h *TracksHandler) HealthCheck(c *gin.Context) {
 	}
 
 	if err := h.service.CheckStorageHealth(ctx); err != nil {
+		c.Error(err)
 		status["services"].(gin.H)["cache"] = "down"
 		status["status"] = "degraded"
 	} else {
@@ -45,6 +46,7 @@ func (h *TracksHandler) HealthCheck(c *gin.Context) {
 	}
 
 	if err := h.service.CheckElevationHealth(ctx); err != nil {
+		c.Error(err)
 		status["services"].(gin.H)["elevation"] = "down"
 		status["status"] = "degraded"
 	} else {
@@ -52,6 +54,7 @@ func (h *TracksHandler) HealthCheck(c *gin.Context) {
 	}
 
 	if err := h.service.CheckTilesHealth(ctx); err != nil {
+		c.Error(err)
 		status["services"].(gin.H)["tiles"] = "down"
 		status["status"] = "degraded"
 	} else {

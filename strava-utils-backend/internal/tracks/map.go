@@ -25,19 +25,14 @@ type FeatureMesh struct {
 }
 
 type MapFeatures struct {
-	Roads     FeatureMesh `json:"roads,omitempty"`
-	Water     FeatureMesh `json:"water,omitempty"`
-	Buildings FeatureMesh `json:"buildings,omitempty"`
-	Landuse   FeatureMesh `json:"landuse,omitempty"`
+	Roads     FeatureMesh `json:"roads"`
+	Water     FeatureMesh `json:"water"`
+	Buildings FeatureMesh `json:"buildings"`
+	Landuse   FeatureMesh `json:"landuse"`
 }
 
 func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfig) (*MapFeatures, error) {
 	track, err := s.storage.GetTrack(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	grid, err := s.GetFullTerrainGrid(ctx, id, config.Resolution)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +63,6 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 				if err != nil {
 					return nil
 				}
-
 				mu.Lock()
 				defer mu.Unlock()
 				for _, l := range layers {
@@ -89,58 +83,31 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 	g.Wait()
 
 	getZ := func(px, py float64, layer string) float32 {
-		tlX, tlY := track.Projection.Forward(track.Metadata.BBox.MaxLat, track.Metadata.BBox.MinLon)
-		trX, _ := track.Projection.Forward(track.Metadata.BBox.MaxLat, track.Metadata.BBox.MaxLon)
-		_, blY := track.Projection.Forward(track.Metadata.BBox.MinLat, track.Metadata.BBox.MinLon)
-
-		w, h := math.Abs(trX-tlX), math.Abs(blY-tlY)
-		nx, ny := (px-tlX)/w, (tlY-py)/h
-		if nx < 0 || nx > 1 || ny < 0 || ny > 1 {
-			return 0
-		}
-
-		res := config.Resolution
-		ix, iy := int(nx*float64(res-1)), int(ny*float64(res-1))
-		idx := iy*res + ix
-		z := 0.0
-		if idx >= 0 && idx < len(grid) {
-			z = grid[idx]
-		}
-
+		z := track.Metadata.Stats.MinEle
 		switch layer {
 		case "roads":
-			z += 1.5
+			z += 2.0
 		case "water":
-			z += 0.8
+			z += 0.5
 		case "buildings":
-			z += 3.0
+			z += 5.0
 		}
-
 		return float32(z)
 	}
 
-	resp := &MapFeatures{}
-	if layerSet["roads"] {
-		resp.Roads = buildFeatureMesh(geoms["roads"], "roads", getZ)
-	}
-	if layerSet["water"] {
-		resp.Water = buildFeatureMesh(geoms["water"], "water", getZ)
-	}
-	if layerSet["buildings"] {
-		resp.Buildings = buildFeatureMesh(geoms["buildings"], "buildings", getZ)
-	}
-	if layerSet["landuse"] {
-		resp.Landuse = buildFeatureMesh(geoms["landuse"], "landuse", getZ)
-	}
-
-	return resp, nil
+	return &MapFeatures{
+		Roads:     buildFeatureMesh(geoms["roads"], "roads", getZ),
+		Water:     buildFeatureMesh(geoms["water"], "water", getZ),
+		Buildings: buildFeatureMesh(geoms["buildings"], "buildings", getZ),
+		Landuse:   buildFeatureMesh(geoms["landuse"], "landuse", getZ),
+	}, nil
 }
 
 func buildFeatureMesh(geoms []orb.Geometry, layerName string, getZ func(float64, float64, string) float32) FeatureMesh {
-	var vertices []float32
-	var segments [][]uint32
-	s := simplify.DouglasPeucker(0.5)
+	vertices := []float32{}
+	segments := [][]uint32{}
 
+	s := simplify.DouglasPeucker(1.0)
 	for _, g := range geoms {
 		g = s.Simplify(g)
 		if ls, ok := g.(orb.LineString); ok {

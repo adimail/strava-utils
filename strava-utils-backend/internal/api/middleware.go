@@ -47,7 +47,11 @@ func LoggerMiddleware() gin.HandlerFunc {
 		)
 
 		if status >= 400 {
-			logger.Error("Request failed", slog.String("error", c.Errors.String()))
+			errStr := ""
+			if len(c.Errors) > 0 {
+				errStr = c.Errors.String()
+			}
+			logger.Error("Request failed", slog.String("error", errStr))
 		} else {
 			logger.Info("Request processed")
 		}
