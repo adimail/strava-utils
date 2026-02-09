@@ -20,7 +20,7 @@ type Storage struct {
 func NewStorage(client *redis.Client) *Storage {
 	return &Storage{
 		redis: client,
-		ttl:   1 * time.Hour,
+		ttl:   24 * time.Hour,
 	}
 }
 
@@ -56,7 +56,6 @@ func (s *Storage) ListTracks(ctx context.Context) (*TrackListResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	var list []TrackListItem
 	for _, k := range keys {
 		data, err := s.redis.Get(ctx, k).Bytes()
@@ -72,15 +71,10 @@ func (s *Storage) ListTracks(ctx context.Context) (*TrackListResponse, error) {
 			})
 		}
 	}
-
 	sort.Slice(list, func(i, j int) bool {
 		return list[i].UploadedAt.After(list[j].UploadedAt)
 	})
-
-	return &TrackListResponse{
-		Tracks: list,
-		Total:  len(list),
-	}, nil
+	return &TrackListResponse{Tracks: list, Total: len(list)}, nil
 }
 
 func (s *Storage) DeleteTrack(ctx context.Context, id string) error {
@@ -105,4 +99,20 @@ func (s *Storage) GetElevationGrid(ctx context.Context, key string) ([]float64, 
 		return nil, err
 	}
 	return grid, nil
+}
+
+func (s *Storage) SaveJSON(ctx context.Context, key string, data interface{}) error {
+	bytes, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	return s.redis.Set(ctx, key, bytes, s.ttl).Err()
+}
+
+func (s *Storage) GetJSON(ctx context.Context, key string, target interface{}) error {
+	bytes, err := s.redis.Get(ctx, key).Bytes()
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(bytes, target)
 }

@@ -5,11 +5,15 @@ import { useRef } from "react";
 export function UploadSection() {
   const fileRef = useRef<HTMLInputElement>(null);
   const { mutateAsync, isPending } = useUploadTrack();
-  const setTrackId = useTopographerStore((s) => s.setTrackId);
+  const setTrackMetadata = useTopographerStore((s) => s.setTrackMetadata);
 
   const handleUpload = async (file: File) => {
-    const data = await mutateAsync(file);
-    setTrackId(data.trackId);
+    try {
+      const data = await mutateAsync(file);
+      setTrackMetadata(data);
+    } catch (e) {
+      console.error("Upload failed", e);
+    }
   };
 
   return (

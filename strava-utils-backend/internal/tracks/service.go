@@ -160,7 +160,7 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 	elevations := make([]float64, totalPoints)
 
 	g, gCtx := errgroup.WithContext(ctx)
-	g.SetLimit(5)
+	g.SetLimit(10)
 
 	for b := 0; b < numBatches; b++ {
 		start := b * batchSize

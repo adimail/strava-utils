@@ -7,15 +7,18 @@ export function MapSection() {
   const trackId = useTopographerStore((s) => s.trackId);
   const setMapLayer = useTopographerStore((s) => s.setMapLayer);
 
-  const { data } = useMapFeatures(trackId, {
+  const { data, isLoading } = useMapFeatures(trackId, {
     enabled: !!trackId,
+    layers: ["roads", "water", "buildings", "landuse"],
   });
 
   useEffect(() => {
     if (!data) return;
 
     Object.entries(data).forEach(([key, mesh]) => {
-      if (!mesh) return;
+      if (!mesh || !mesh.vertices || mesh.vertices.length === 0) {
+        return;
+      }
 
       const geo = new THREE.BufferGeometry();
       geo.setAttribute(
@@ -25,7 +28,7 @@ export function MapSection() {
 
       setMapLayer(key, geo);
     });
-  }, [data]);
+  }, [data, setMapLayer]);
 
   return (
     <div className="space-y-2">
@@ -33,7 +36,7 @@ export function MapSection() {
         Map Overlays
       </h3>
       <div className="text-xs text-white/60">
-        {data ? "Loaded" : "Loading..."}
+        {isLoading ? "Streaming Tiles..." : "Vector Data Ready"}
       </div>
     </div>
   );
