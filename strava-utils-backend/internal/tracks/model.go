@@ -1,8 +1,25 @@
 package tracks
 
 import (
+	"time"
+
 	"github.com/adimail/strava-utils-backend/internal/geometry"
 )
+
+type TrackMetadata struct {
+	TrackID    string              `json:"trackId"`
+	Name       string              `json:"name"`
+	Stats      geometry.TrackStats `json:"stats"`
+	BBox       geometry.BBox       `json:"bbox"`
+	PointCount int                 `json:"pointCount"`
+	CreatedAt  time.Time           `json:"createdAt"`
+}
+
+type TrackData struct {
+	Metadata   TrackMetadata             `json:"metadata"`
+	Points     []TrackPoint              `json:"points"`
+	Projection geometry.ProjectionSystem `json:"projection"`
+}
 
 type TrackPoint struct {
 	Lat float64 `json:"lat"`
@@ -12,26 +29,25 @@ type TrackPoint struct {
 	Y   float64 `json:"y"`
 }
 
-type ProjectedBounds struct {
-	MinX float64 `json:"minX"`
-	MinY float64 `json:"minY"`
-	MaxX float64 `json:"maxX"`
-	MaxY float64 `json:"maxY"`
-}
-
-type TrackData struct {
-	ID              string                    `json:"id"`
-	Points          []TrackPoint              `json:"points"`
-	BBox            geometry.BBox             `json:"bbox"`
-	Projection      geometry.ProjectionSystem `json:"projection"`
-	Stats           geometry.TrackStats       `json:"stats"`
-	Resolution      int                       `json:"resolution"`
-	ProjectedBounds ProjectedBounds           `json:"projectedBounds"`
-}
-
 type TerrainChunk struct {
-	ChunkIndex  int       `json:"chunkIndex"`
-	TotalChunks int       `json:"totalChunks"`
 	GridIndices []int     `json:"gridIndices"`
 	Elevations  []float64 `json:"elevations"`
+}
+
+type RouteGeometry struct {
+	Vertices      []float32 `json:"vertices"`
+	Indices       []uint32  `json:"indices"`
+	VertexCount   int       `json:"vertexCount"`
+	TriangleCount int       `json:"triangleCount"`
+}
+
+type TrackListResponse struct {
+	Tracks []TrackListItem `json:"tracks"`
+	Total  int             `json:"total"`
+}
+
+type TrackListItem struct {
+	TrackID    string    `json:"trackId"`
+	Name       string    `json:"name"`
+	UploadedAt time.Time `json:"uploadedAt"`
 }

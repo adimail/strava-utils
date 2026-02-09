@@ -6,20 +6,18 @@ import (
 	"math"
 )
 
-// GetTerrainChunk fetches the full grid (cached) and slices it.
-// It avoids recomputing projection logic every call.
-func (s *Service) GetTerrainChunk(ctx context.Context, id string, resolution, chunkSize, chunkIdx int) (*TerrainChunk, error) {
-	// 1. Fetch Full Grid (Coalesced & Cached)
+func (s *Service) GetTerrainChunk(ctx context.Context, id string, resolution, chunkIdx int) (*TerrainChunk, error) {
 	grid, err := s.GetFullTerrainGrid(ctx, id, resolution)
 	if err != nil {
 		return nil, err
 	}
 
+	const chunkSize = 100
 	totalPoints := resolution * resolution
 	totalChunks := int(math.Ceil(float64(totalPoints) / float64(chunkSize)))
 
 	if chunkIdx >= totalChunks {
-		return nil, fmt.Errorf("chunk index out of bounds")
+		return nil, fmt.Errorf("chunk index %d out of bounds (max %d)", chunkIdx, totalChunks-1)
 	}
 
 	start := chunkIdx * chunkSize
@@ -37,8 +35,6 @@ func (s *Service) GetTerrainChunk(ctx context.Context, id string, resolution, ch
 	}
 
 	return &TerrainChunk{
-		ChunkIndex:  chunkIdx,
-		TotalChunks: totalChunks,
 		GridIndices: indices,
 		Elevations:  elevSubset,
 	}, nil

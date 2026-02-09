@@ -1,3 +1,11 @@
 package utils
 
-// Hash utilities are consolidated in id.go
+import (
+	"crypto/sha256"
+	"encoding/hex"
+)
+
+func ComputeHash(content []byte) string {
+	hash := sha256.Sum256(content)
+	return hex.EncodeToString(hash[:])
+}

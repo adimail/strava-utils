@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/go-redis/redis/v8"
@@ -19,7 +20,7 @@ type Storage struct {
 func NewStorage(client *redis.Client) *Storage {
 	return &Storage{
 		redis: client,
-		ttl:   24 * time.Hour,
+		ttl:   1 * time.Hour,
 	}
 }
 
@@ -32,7 +33,7 @@ func (s *Storage) SaveTrack(ctx context.Context, track *TrackData) error {
 	if err != nil {
 		return err
 	}
-	return s.redis.Set(ctx, "track:"+track.ID, data, s.ttl).Err()
+	return s.redis.Set(ctx, "track:"+track.Metadata.TrackID, data, s.ttl).Err()
 }
 
 func (s *Storage) GetTrack(ctx context.Context, id string) (*TrackData, error) {
@@ -50,11 +51,42 @@ func (s *Storage) GetTrack(ctx context.Context, id string) (*TrackData, error) {
 	return &track, nil
 }
 
+func (s *Storage) ListTracks(ctx context.Context) (*TrackListResponse, error) {
+	keys, err := s.redis.Keys(ctx, "track:*").Result()
+	if err != nil {
+		return nil, err
+	}
+
+	var list []TrackListItem
+	for _, k := range keys {
+		data, err := s.redis.Get(ctx, k).Bytes()
+		if err != nil {
+			continue
+		}
+		var t TrackData
+		if err := json.Unmarshal(data, &t); err == nil {
+			list = append(list, TrackListItem{
+				TrackID:    t.Metadata.TrackID,
+				Name:       t.Metadata.Name,
+				UploadedAt: t.Metadata.CreatedAt,
+			})
+		}
+	}
+
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].UploadedAt.After(list[j].UploadedAt)
+	})
+
+	return &TrackListResponse{
+		Tracks: list,
+		Total:  len(list),
+	}, nil
+}
+
 func (s *Storage) DeleteTrack(ctx context.Context, id string) error {
 	return s.redis.Del(ctx, "track:"+id).Err()
 }
 
-// SaveElevationGrid stores float array as binary to save space
 func (s *Storage) SaveElevationGrid(ctx context.Context, key string, grid []float64) error {
 	buf := new(bytes.Buffer)
 	if err := binary.Write(buf, binary.LittleEndian, grid); err != nil {
@@ -68,10 +100,8 @@ func (s *Storage) GetElevationGrid(ctx context.Context, key string) ([]float64, 
 	if err != nil {
 		return nil, err
 	}
-
 	grid := make([]float64, len(data)/8)
-	buf := bytes.NewReader(data)
-	if err := binary.Read(buf, binary.LittleEndian, &grid); err != nil {
+	if err := binary.Read(bytes.NewReader(data), binary.LittleEndian, &grid); err != nil {
 		return nil, err
 	}
 	return grid, nil

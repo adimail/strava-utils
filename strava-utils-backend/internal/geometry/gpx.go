@@ -2,12 +2,14 @@ package geometry
 
 import (
 	"bytes"
+	"time"
 
 	"github.com/twpayne/go-gpx"
 )
 
 type GPXPoint struct {
 	Lat, Lon, Ele float64
+	Time          time.Time
 }
 
 func ParseGPX(content []byte) ([]GPXPoint, error) {
@@ -21,9 +23,10 @@ func ParseGPX(content []byte) ([]GPXPoint, error) {
 		for _, seg := range trk.TrkSeg {
 			for _, p := range seg.TrkPt {
 				points = append(points, GPXPoint{
-					Lat: p.Lat,
-					Lon: p.Lon,
-					Ele: p.Ele,
+					Lat:  p.Lat,
+					Lon:  p.Lon,
+					Ele:  p.Ele,
+					Time: p.Time,
 				})
 			}
 		}

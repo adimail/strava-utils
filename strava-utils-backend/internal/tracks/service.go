@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"time"
 
 	"github.com/adimail/strava-utils-backend/internal/clients"
 	"github.com/adimail/strava-utils-backend/internal/geometry"
-	"github.com/google/uuid"
+	"github.com/adimail/strava-utils-backend/internal/utils"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 )
@@ -40,18 +41,16 @@ func (s *Service) CheckTilesHealth(ctx context.Context) error {
 	return s.tiles.HealthCheck(ctx)
 }
 
-func (s *Service) ProcessGPX(ctx context.Context, content []byte) (*TrackData, error) {
+func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename string) (*TrackMetadata, error) {
 	rawPoints, err := geometry.ParseGPX(content)
 	if err != nil {
 		return nil, fmt.Errorf("invalid gpx: %w", err)
 	}
-
 	if len(rawPoints) == 0 {
 		return nil, fmt.Errorf("no track points found")
 	}
 
-	id := uuid.New().String()
-
+	id := utils.ComputeHash(content)
 	bbox := geometry.NewBBox()
 	for _, p := range rawPoints {
 		bbox.Extend(p.Lat, p.Lon)
@@ -62,40 +61,40 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte) (*TrackData, e
 	proj := geometry.NewProjectionSystem(cLat, cLon)
 
 	var points []TrackPoint
-	var statsPoints [][3]float64
-
 	for _, p := range rawPoints {
 		x, y := proj.Forward(p.Lat, p.Lon)
 		points = append(points, TrackPoint{
-			Lat: p.Lat,
-			Lon: p.Lon,
-			Ele: p.Ele,
-			X:   x,
-			Y:   y,
+			Lat: p.Lat, Lon: p.Lon, Ele: p.Ele,
+			X: x, Y: y,
 		})
-		statsPoints = append(statsPoints, [3]float64{x, y, p.Ele})
 	}
 
-	minX, minY := proj.Forward(bbox.MinLat, bbox.MinLon)
-	maxX, maxY := proj.Forward(bbox.MaxLat, bbox.MaxLon)
+	stats := geometry.CalculateDetailedStats(rawPoints)
+
+	meta := TrackMetadata{
+		TrackID:    id,
+		Name:       filename,
+		Stats:      stats,
+		BBox:       *bbox,
+		PointCount: len(points),
+		CreatedAt:  time.Now().UTC(),
+	}
 
 	track := &TrackData{
-		ID:         id,
+		Metadata:   meta,
 		Points:     points,
-		BBox:       *bbox,
 		Projection: *proj,
-		Resolution: 128,
-		Stats:      geometry.CalculateStats(statsPoints),
-		ProjectedBounds: ProjectedBounds{
-			MinX: minX, MinY: minY, MaxX: maxX, MaxY: maxY,
-		},
 	}
 
 	if err := s.storage.SaveTrack(ctx, track); err != nil {
 		return nil, err
 	}
 
-	return track, nil
+	return &meta, nil
+}
+
+func (s *Service) ListTracks(ctx context.Context) (*TrackListResponse, error) {
+	return s.storage.ListTracks(ctx)
 }
 
 func (s *Service) GetTrack(ctx context.Context, id string) (*TrackData, error) {
@@ -108,7 +107,6 @@ func (s *Service) DeleteTrack(ctx context.Context, id string) error {
 
 func (s *Service) GetFullTerrainGrid(ctx context.Context, id string, resolution int) ([]float64, error) {
 	cacheKey := fmt.Sprintf("grid:%s:%d", id, resolution)
-
 	cached, err := s.storage.GetElevationGrid(ctx, cacheKey)
 	if err == nil && len(cached) == resolution*resolution {
 		return cached, nil
@@ -119,12 +117,10 @@ func (s *Service) GetFullTerrainGrid(ctx context.Context, id string, resolution 
 		if err != nil {
 			return nil, err
 		}
-
 		grid, err := s.computeElevationGrid(ctx, track, resolution)
 		if err != nil {
 			return nil, err
 		}
-
 		if err := s.storage.SaveElevationGrid(ctx, cacheKey, grid); err != nil {
 			slog.Warn("failed to cache grid", "err", err)
 		}
@@ -138,22 +134,12 @@ func (s *Service) GetFullTerrainGrid(ctx context.Context, id string, resolution 
 }
 
 func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, resolution int) ([]float64, error) {
-	// Frontend logic:
-	// topLeft = (maxLat, minLon)
-	// topRight = (maxLat, maxLon)
-	// bottomLeft = (minLat, minLon)
-	// Grid Origin is Top-Left (North-West)
-	// Z axis in 3D is -Y in projection
-
-	topLeftX, topLeftY := track.Projection.Forward(track.BBox.MaxLat, track.BBox.MinLon)
-	topRightX, _ := track.Projection.Forward(track.BBox.MaxLat, track.BBox.MaxLon)
-	_, bottomLeftY := track.Projection.Forward(track.BBox.MinLat, track.BBox.MinLon)
+	topLeftX, topLeftY := track.Projection.Forward(track.Metadata.BBox.MaxLat, track.Metadata.BBox.MinLon)
+	topRightX, _ := track.Projection.Forward(track.Metadata.BBox.MaxLat, track.Metadata.BBox.MaxLon)
+	_, bottomLeftY := track.Projection.Forward(track.Metadata.BBox.MinLat, track.Metadata.BBox.MinLon)
 
 	widthMeters := math.Abs(topRightX - topLeftX)
 	heightMeters := math.Abs(bottomLeftY - topLeftY)
-
-	gridOriginX := topLeftX
-	gridOriginY := topLeftY
 
 	stepX := widthMeters / float64(resolution-1)
 	stepY := heightMeters / float64(resolution-1)
@@ -162,14 +148,9 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 	locations := make([][2]float64, totalPoints)
 
 	for i := 0; i < totalPoints; i++ {
-		row := i / resolution
-		col := i % resolution
-
-		// Cartesian X
-		x := gridOriginX + float64(col)*stepX
-		// Cartesian Y (Projection Y is North, so we subtract stepY to go South)
-		y := gridOriginY - float64(row)*stepY
-
+		row, col := i/resolution, i%resolution
+		x := topLeftX + float64(col)*stepX
+		y := topLeftY - float64(row)*stepY
 		lat, lon := track.Projection.Inverse(x, y)
 		locations[i] = [2]float64{lat, lon}
 	}
@@ -187,9 +168,7 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 		if end > totalPoints {
 			end = totalPoints
 		}
-
 		bStart, bEnd := start, end
-
 		g.Go(func() error {
 			batchLocs := locations[bStart:bEnd]
 			batchElevs, err := s.elevation.GetElevations(gCtx, batchLocs)
@@ -204,6 +183,5 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 	if err := g.Wait(); err != nil {
 		return nil, fmt.Errorf("failed to fetch elevations: %w", err)
 	}
-
 	return elevations, nil
 }
