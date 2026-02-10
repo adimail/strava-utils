@@ -6,11 +6,17 @@ import (
 	"github.com/adimail/strava-utils-backend/internal/geometry"
 )
 
+type Dimensions struct {
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
 type TrackMetadata struct {
 	TrackID    string              `json:"trackId"`
 	Name       string              `json:"name"`
 	Stats      geometry.TrackStats `json:"stats"`
 	BBox       geometry.BBox       `json:"bbox"`
+	Dimensions Dimensions          `json:"dimensions"`
 	PointCount int                 `json:"pointCount"`
 	CreatedAt  time.Time           `json:"createdAt"`
 }
@@ -34,11 +40,18 @@ type TerrainChunk struct {
 	Elevations  []float64 `json:"elevations"`
 }
 
-type RouteGeometry struct {
-	Vertices      []float32 `json:"vertices"`
-	Indices       []uint32  `json:"indices"`
-	VertexCount   int       `json:"vertexCount"`
-	TriangleCount int       `json:"triangleCount"`
+type TerrainGridResponse struct {
+	Elevations []float64 `json:"elevations"`
+	Resolution int       `json:"resolution"`
+}
+
+type Point2D struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type RoutePathResponse struct {
+	Path []Point2D `json:"path"`
 }
 
 type TrackListResponse struct {

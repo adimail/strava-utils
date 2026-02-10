@@ -96,18 +96,7 @@ func (h *TracksHandler) GetTerrainChunk(c *gin.Context) {
 func (h *TracksHandler) GetRoute(c *gin.Context) {
 	id := c.Param("id")
 
-	resStr := c.DefaultQuery("resolution", "128")
-	res, err := strconv.Atoi(resStr)
-	if err != nil {
-		utils.SendError(c, 400, "invalid resolution", err)
-		return
-	}
-	if res != 64 && res != 128 && res != 256 && res != 512 {
-		utils.SendError(c, 400, "invalid resolution. must be 64, 128, 256, or 512", fmt.Errorf("unsupported resolution: %d", res))
-		return
-	}
-
-	route, err := h.service.GetRouteGeometry(c.Request.Context(), id, res)
+	path, err := h.service.GetRoutePath(c.Request.Context(), id)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			utils.SendError(c, 404, "track not found", err)
@@ -117,7 +106,7 @@ func (h *TracksHandler) GetRoute(c *gin.Context) {
 		return
 	}
 
-	utils.SendJSON(c, 200, route)
+	utils.SendJSON(c, 200, path)
 }
 
 func (h *TracksHandler) GetMapFeatures(c *gin.Context) {

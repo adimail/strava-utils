@@ -25,6 +25,10 @@ export interface TrackMetadata {
     centerLat: number;
     centerLon: number;
   };
+  dimensions: {
+    width: number;
+    height: number;
+  };
   pointCount: number;
   createdAt: string;
 }
@@ -34,11 +38,8 @@ export interface TerrainChunk {
   elevations: number[];
 }
 
-export interface RouteGeometry {
-  vertices: number[];
-  indices: number[];
-  vertexCount: number;
-  triangleCount: number;
+export interface RoutePathResponse {
+  path: { x: number; y: number }[];
 }
 
 export interface FeatureMesh {
@@ -69,9 +70,6 @@ export interface TrackListResponse {
 // API FUNCTIONS
 // ============================================================================
 
-/**
- * Upload GPX file and get track metadata
- */
 export async function uploadGPXTrack(file: File): Promise<TrackMetadata> {
   const formData = new FormData();
   formData.append("file", file);
@@ -91,9 +89,6 @@ export async function uploadGPXTrack(file: File): Promise<TrackMetadata> {
   return response.json();
 }
 
-/**
- * Get a single elevation chunk (100 points)
- */
 export async function getTerrainChunk(
   trackId: string,
   chunkIndex: number,
@@ -104,21 +99,12 @@ export async function getTerrainChunk(
   );
 }
 
-/**
- * Get route geometry (vertices and indices)
- */
-export async function getRouteGeometry(
+export async function getRoutePath(
   trackId: string,
-  resolution: number = 128,
-): Promise<RouteGeometry> {
-  return apiFetch<RouteGeometry>(
-    `/tracks/${trackId}/route?resolution=${resolution}`,
-  );
+): Promise<RoutePathResponse> {
+  return apiFetch<RoutePathResponse>(`/tracks/${trackId}/route`);
 }
 
-/**
- * Get map features (roads, water, buildings, landuse)
- */
 export async function getMapFeatures(
   trackId: string,
   options: {
@@ -147,25 +133,16 @@ export async function getMapFeatures(
   return apiFetch<MapFeatures>(url);
 }
 
-/**
- * List all tracks
- */
 export async function listTracks(): Promise<TrackListResponse> {
   return apiFetch<TrackListResponse>("/tracks");
 }
 
-/**
- * Delete a track
- */
 export async function deleteTrack(trackId: string): Promise<void> {
   return apiFetch<void>(`/tracks/${trackId}`, {
     method: "DELETE",
   });
 }
 
-/**
- * Health check
- */
 export async function checkHealth(): Promise<{
   status: string;
   services: {

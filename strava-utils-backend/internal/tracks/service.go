@@ -69,6 +69,14 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		})
 	}
 
+	// Calculate metric dimensions
+	topLeftX, topLeftY := proj.Forward(bbox.MaxLat, bbox.MinLon)
+	topRightX, _ := proj.Forward(bbox.MaxLat, bbox.MaxLon)
+	_, bottomLeftY := proj.Forward(bbox.MinLat, bbox.MinLon)
+
+	widthMeters := math.Abs(topRightX - topLeftX)
+	heightMeters := math.Abs(bottomLeftY - topLeftY)
+
 	stats := geometry.CalculateDetailedStats(rawPoints)
 
 	meta := TrackMetadata{
@@ -76,6 +84,7 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		Name:       filename,
 		Stats:      stats,
 		BBox:       *bbox,
+		Dimensions: Dimensions{Width: widthMeters, Height: heightMeters},
 		PointCount: len(points),
 		CreatedAt:  time.Now().UTC(),
 	}

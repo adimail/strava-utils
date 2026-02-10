@@ -2,57 +2,24 @@ package tracks
 
 import (
 	"context"
-	"math"
 )
 
-func (s *Service) GetRouteGeometry(ctx context.Context, id string, resolution int) (*RouteGeometry, error) {
+func (s *Service) GetRoutePath(ctx context.Context, id string) (*RoutePathResponse, error) {
 	track, err := s.storage.GetTrack(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
 	smoothPoints := s.smoothPath(track.Points)
-	const ribbonWidth = 4.0
 
-	var vertices []float32
-	var indices []uint32
-
-	for i := 0; i < len(smoothPoints); i++ {
-		p := smoothPoints[i]
-
-		var dx, dy float64
-		if i < len(smoothPoints)-1 {
-			dx = smoothPoints[i+1].X - p.X
-			dy = smoothPoints[i+1].Y - p.Y
-		} else {
-			dx = p.X - smoothPoints[i-1].X
-			dy = p.Y - smoothPoints[i-1].Y
-		}
-
-		dist := math.Sqrt(dx*dx + dy*dy)
-		if dist < 0.0001 {
-			dist = 1.0
-		}
-		nx, ny := -dy/dist, dx/dist
-
-		p1x, p1y := p.X+nx*ribbonWidth, p.Y+ny*ribbonWidth
-		p2x, p2y := p.X-nx*ribbonWidth, p.Y-ny*ribbonWidth
-
-		vertices = append(vertices, float32(p1x), float32(p.Ele+1.0), float32(-p1y))
-		vertices = append(vertices, float32(p2x), float32(p.Ele+1.0), float32(-p2y))
-
-		if i < len(smoothPoints)-1 {
-			base := uint32(i * 2)
-			indices = append(indices, base, base+1, base+2)
-			indices = append(indices, base+1, base+3, base+2)
-		}
+	path := make([]Point2D, len(smoothPoints))
+	for i, p := range smoothPoints {
+		// Return projected coordinates (meters)
+		path[i] = Point2D{X: p.X, Y: p.Y}
 	}
 
-	return &RouteGeometry{
-		Vertices:      vertices,
-		Indices:       indices,
-		VertexCount:   len(vertices) / 3,
-		TriangleCount: len(indices) / 3,
+	return &RoutePathResponse{
+		Path: path,
 	}, nil
 }
 
