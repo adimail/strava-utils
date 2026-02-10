@@ -11,6 +11,7 @@ import (
 
 	"github.com/adimail/strava-utils-backend/internal/geometry"
 	"github.com/paulmach/orb"
+	"github.com/paulmach/orb/clip"
 	"github.com/paulmach/orb/encoding/mvt"
 	"golang.org/x/sync/errgroup"
 )
@@ -35,7 +36,7 @@ type MapFeatures struct {
 
 func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfig) (*MapFeatures, error) {
 	sort.Strings(config.Layers)
-	cacheKey := fmt.Sprintf("map:%s:%d:%d:%s", id, config.Resolution, config.Zoom, strings.Join(config.Layers, ","))
+	cacheKey := fmt.Sprintf("map:v2:clipped:%s:%d:%d:%s", id, config.Resolution, config.Zoom, strings.Join(config.Layers, ","))
 
 	var cached MapFeatures
 	if err := s.storage.GetJSON(ctx, cacheKey, &cached); err == nil {
@@ -55,6 +56,14 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 
 		zoom := config.Zoom
 		minX, maxX, minY, maxY := track.Metadata.BBox.GetTileRange(zoom)
+
+		tLX, tLY := track.Projection.Forward(track.Metadata.BBox.MaxLat, track.Metadata.BBox.MinLon)
+		tRX, bLY := track.Projection.Forward(track.Metadata.BBox.MinLat, track.Metadata.BBox.MaxLon)
+
+		clipBounds := orb.Bound{
+			Min: orb.Point{tLX, bLY},
+			Max: orb.Point{tRX, tLY},
+		}
 
 		layerSet := make(map[string]bool)
 		for _, l := range config.Layers {
@@ -97,7 +106,10 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 						if key != "" && layerSet[key] {
 							for _, f := range l.Features {
 								projected := projectTileFeature(f.Geometry, zoom, tx, ty, track.Projection)
-								geoms[key] = append(geoms[key], projected)
+								clipped := clip.Geometry(clipBounds, projected)
+								if clipped != nil {
+									geoms[key] = append(geoms[key], clipped)
+								}
 							}
 						}
 					}
@@ -109,10 +121,6 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 
 		drape := func(x, y float64, offset float64) float32 {
 			res := config.Resolution
-			tLX, tLY := track.Projection.Forward(track.Metadata.BBox.MaxLat, track.Metadata.BBox.MinLon)
-			tRX, _ := track.Projection.Forward(track.Metadata.BBox.MaxLat, track.Metadata.BBox.MaxLon)
-			_, bLY := track.Projection.Forward(track.Metadata.BBox.MinLat, track.Metadata.BBox.MinLon)
-
 			width := math.Abs(tRX - tLX)
 			height := math.Abs(bLY - tLY)
 
