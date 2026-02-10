@@ -2,9 +2,11 @@ import { create } from "zustand";
 import * as THREE from "three";
 import { TrackMetadata } from "@/services/geometry";
 
+export type LoadingPhase = "IDLE" | "TERRAIN" | "ROUTE" | "MAP" | "COMPLETE";
+
 interface TopographerSettings {
   resolution: number;
-  exaggeration: number; // Base thickness
+  exaggeration: number;
   verticalExaggeration: number;
   routeWidth: number;
   routeHeight: number;
@@ -13,20 +15,14 @@ interface TopographerSettings {
 interface TopographerState {
   trackId: string | null;
   metadata: TrackMetadata | null;
-
-  // Raw Data from Backend
+  loadingPhase: LoadingPhase;
   elevationData: Float32Array | null;
   routePath: { x: number; y: number }[] | null;
-
-  // Rendered Geometries
   mapGeometries: Record<string, THREE.BufferGeometry>;
-
-  // Settings
   settings: TopographerSettings;
-
-  // Actions
   setTrackMetadata: (metadata: TrackMetadata) => void;
   setTrackId: (id: string) => void;
+  setLoadingPhase: (phase: LoadingPhase) => void;
   initializeElevationData: (size: number, defaultValue: number) => void;
   updateElevationChunk: (indices: number[], elevations: number[]) => void;
   setRoutePath: (path: { x: number; y: number }[]) => void;
@@ -40,10 +36,10 @@ interface TopographerState {
 export const useTopographerStore = create<TopographerState>((set) => ({
   trackId: null,
   metadata: null,
+  loadingPhase: "IDLE",
   elevationData: null,
   routePath: null,
   mapGeometries: {},
-
   settings: {
     resolution: 128,
     exaggeration: 20,
@@ -51,7 +47,6 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     routeWidth: 15,
     routeHeight: 10,
   },
-
   setTrackMetadata: (metadata) =>
     set({
       metadata,
@@ -59,13 +54,12 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       mapGeometries: {},
       elevationData: null,
       routePath: null,
+      loadingPhase: "TERRAIN",
     }),
-
   setTrackId: (trackId) => set({ trackId }),
-
+  setLoadingPhase: (loadingPhase) => set({ loadingPhase }),
   initializeElevationData: (size, defaultValue) =>
     set({ elevationData: new Float32Array(size).fill(defaultValue) }),
-
   updateElevationChunk: (indices, elevations) =>
     set((state) => {
       if (!state.elevationData) return {};
@@ -75,14 +69,11 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       }
       return { elevationData: newData };
     }),
-
   setRoutePath: (routePath) => set({ routePath }),
-
   setMapLayer: (key, geo) =>
     set((state) => ({
       mapGeometries: { ...state.mapGeometries, [key]: geo },
     })),
-
   updateSetting: (key, value) =>
     set((state) => ({
       settings: { ...state.settings, [key]: value },

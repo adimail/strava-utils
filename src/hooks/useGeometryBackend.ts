@@ -58,6 +58,7 @@ export function useProgressiveTerrainChunks(
     enabled?: boolean;
     onInitialize?: (size: number) => void;
     onChunkLoad?: (chunk: TerrainChunk) => void;
+    onComplete?: () => void;
   } = {},
 ) {
   const [progress, setProgress] = useState(0);
@@ -74,11 +75,7 @@ export function useProgressiveTerrainChunks(
     const load = async () => {
       setIsLoading(true);
       setProgress(0);
-
-      if (options.onInitialize) {
-        options.onInitialize(totalPoints);
-      }
-
+      if (options.onInitialize) options.onInitialize(totalPoints);
       for (let i = 0; i < totalChunks; i++) {
         if (isCancelled) break;
         try {
@@ -91,7 +88,10 @@ export function useProgressiveTerrainChunks(
           console.error("Failed to load chunk", i, e);
         }
       }
-      if (!isCancelled) setIsLoading(false);
+      if (!isCancelled) {
+        setIsLoading(false);
+        if (options.onComplete) options.onComplete();
+      }
     };
 
     load();
@@ -140,12 +140,7 @@ export function useMapFeatures(
 
   return useQuery({
     queryKey: geometryKeys.map(trackId || "", layers, resolution, zoom),
-    queryFn: () =>
-      getMapFeatures(trackId!, {
-        layers,
-        resolution,
-        zoom,
-      }),
+    queryFn: () => getMapFeatures(trackId!, { layers, resolution, zoom }),
     enabled: !!trackId && (options.enabled ?? true),
     staleTime: Infinity,
     gcTime: 1000 * 60 * 60,

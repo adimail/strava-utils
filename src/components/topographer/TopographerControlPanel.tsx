@@ -13,33 +13,36 @@ export function TopographerControlPanel() {
     trackId,
     settings,
     metadata,
+    loadingPhase,
+    setLoadingPhase,
     updateSetting,
     initializeElevationData,
     updateElevationChunk,
     setRoutePath,
   } = useTopographerStore();
 
-  // Progressive Terrain Loading
   const { progress, isLoading: isTerrainLoading } = useProgressiveTerrainChunks(
     trackId,
     settings.resolution,
     {
-      enabled: !!trackId,
+      enabled: !!trackId && loadingPhase === "TERRAIN",
       onInitialize: (size) =>
         initializeElevationData(size, metadata?.stats.minEle || 0),
       onChunkLoad: (chunk) =>
         updateElevationChunk(chunk.gridIndices, chunk.elevations),
+      onComplete: () => setLoadingPhase("ROUTE"),
     },
   );
 
-  // Fetch Route Path
-  const { data: routeData, isLoading: isRouteLoading } = useRoutePath(trackId);
+  const { data: routeData } = useRoutePath(trackId, {
+    enabled: loadingPhase === "ROUTE",
+  });
 
   useEffect(() => {
-    if (routeData) {
+    if (routeData && loadingPhase === "ROUTE") {
       setRoutePath(routeData.path);
     }
-  }, [routeData, setRoutePath]);
+  }, [routeData, loadingPhase, setRoutePath]);
 
   return (
     <div className="absolute left-6 top-20 w-96 bg-black/80 backdrop-blur-xl border border-white/10 rounded-2xl p-6 space-y-8 z-50 text-white max-h-[calc(100vh-120px)] overflow-y-auto">
@@ -146,10 +149,10 @@ export function TopographerControlPanel() {
                     key={res}
                     onClick={() => updateSetting("resolution", res)}
                     disabled={isTerrainLoading}
-                    className={`py-2 text-xs font-mono rounded-lg border transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`py-2 text-xs font-mono rounded-lg border transition-all duration-200 ${
                       settings.resolution === res
                         ? "bg-brand text-black border-brand font-bold"
-                        : "bg-white/5 text-white/70 border-white/10 hover:border-white/20"
+                        : "bg-white/5 text-white/70 border-white/10"
                     }`}
                   >
                     {res}
@@ -158,29 +161,43 @@ export function TopographerControlPanel() {
               </div>
             </div>
 
-            <div className="text-xs text-white/40 pt-2 space-y-1">
-              {isTerrainLoading ? (
-                <div className="flex justify-between">
-                  <span>Loading Terrain...</span>
-                  <span className="font-mono text-brand">{progress}%</span>
-                </div>
-              ) : (
-                <div className="text-green-400">Terrain Ready</div>
-              )}
-
-              {isRouteLoading ? (
-                <div>Loading Route...</div>
-              ) : (
-                <div className="text-green-400">Route Ready</div>
-              )}
+            <div className="text-xs text-white/40 pt-2 space-y-2 font-mono">
+              <PhaseIndicator
+                label="Terrain"
+                active={loadingPhase === "TERRAIN"}
+                complete={progress === 100}
+                value={progress + "%"}
+              />
+              <PhaseIndicator
+                label="Route"
+                active={loadingPhase === "ROUTE"}
+                complete={loadingPhase === "MAP" || loadingPhase === "COMPLETE"}
+              />
+              <PhaseIndicator
+                label="Map Tiles"
+                active={loadingPhase === "MAP"}
+                complete={loadingPhase === "COMPLETE"}
+              />
             </div>
           </div>
-
           <div className="border-t border-white/5 pt-6">
             <MapSection />
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function PhaseIndicator({ label, active, complete, value }: any) {
+  return (
+    <div
+      className={`flex justify-between ${active ? "text-brand" : complete ? "text-green-400" : "text-white/20"}`}
+    >
+      <span>{label}</span>
+      <span>
+        {complete ? "READY" : active ? value || "LOADING" : "PENDING"}
+      </span>
     </div>
   );
 }
