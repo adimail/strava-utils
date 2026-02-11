@@ -34,9 +34,8 @@ export function TopographerRoute() {
         if (!start) start = time;
         const progress = Math.min((time - start) / duration, 1);
         setDrawProgress(progress);
-        if (progress < 1) {
-          requestAnimationFrame(animate);
-        } else {
+        if (progress < 1) requestAnimationFrame(animate);
+        else {
           animationFinishedRef.current = true;
           setLoadingPhase("MAP");
         }
@@ -48,12 +47,15 @@ export function TopographerRoute() {
   const geometry = useMemo(() => {
     if (!routePath || !elevationData || !metadata || loadingPhase === "TERRAIN")
       return null;
-
     const { width, height } = metadata.dimensions;
-    const { resolution, verticalExaggeration, routeWidth, routeHeight } =
-      settings;
+    const {
+      resolution,
+      verticalExaggeration,
+      routeWidth,
+      routeHeight,
+      exaggeration,
+    } = settings;
     const minElevation = metadata.stats.minEle;
-
     const currentLimit = Math.max(
       2,
       Math.floor(routePath.length * drawProgress),
@@ -65,12 +67,12 @@ export function TopographerRoute() {
     const points3D = activePath.map((p) => {
       const gridX = ((p.x + width / 2) / width) * (resolution - 1);
       const gridY = ((height / 2 - p.y) / height) * (resolution - 1);
-      const x0 = Math.floor(gridX);
-      const x1 = Math.min(x0 + 1, resolution - 1);
-      const y0 = Math.floor(gridY);
-      const y1 = Math.min(y0 + 1, resolution - 1);
-      const tx = gridX - x0;
-      const ty = gridY - y0;
+      const x0 = Math.floor(gridX),
+        x1 = Math.min(x0 + 1, resolution - 1);
+      const y0 = Math.floor(gridY),
+        y1 = Math.min(y0 + 1, resolution - 1);
+      const tx = gridX - x0,
+        ty = gridY - y0;
       const h00 = elevationData[y0 * resolution + x0] || minElevation;
       const h10 = elevationData[y0 * resolution + x1] || minElevation;
       const h01 = elevationData[y1 * resolution + x0] || minElevation;
@@ -81,13 +83,12 @@ export function TopographerRoute() {
         (1 - tx) * ty * h01 +
         tx * ty * h11;
       const y =
-        (minElevation + (rawH - minElevation) * verticalExaggeration) *
+        (exaggeration + (rawH - minElevation) * verticalExaggeration) *
         visualScale;
       return new THREE.Vector3(p.x * visualScale, y + 0.5, -p.y * visualScale);
     });
 
     if (points3D.length < 2) return null;
-
     const curve = new THREE.CatmullRomCurve3(
       points3D,
       false,
@@ -96,9 +97,8 @@ export function TopographerRoute() {
     );
     const divisions = Math.max(points3D.length * 2, 200);
     const pathPoints = curve.getSpacedPoints(divisions);
-
-    const vertices: number[] = [];
-    const indices: number[] = [];
+    const vertices: number[] = [],
+      indices: number[] = [];
     const UP = new THREE.Vector3(0, 1, 0);
 
     for (let i = 0; i <= divisions; i++) {
@@ -125,10 +125,9 @@ export function TopographerRoute() {
         vRT.z,
       );
     }
-
     for (let i = 0; i < divisions; i++) {
-      const c = i * 4;
-      const n = (i + 1) * 4;
+      const c = i * 4,
+        n = (i + 1) * 4;
       indices.push(
         c + 2,
         c + 3,
@@ -156,7 +155,6 @@ export function TopographerRoute() {
         n + 3,
       );
     }
-
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
     geo.setIndex(indices);
@@ -173,17 +171,9 @@ export function TopographerRoute() {
   ]);
 
   if (!geometry) return null;
-
   return (
     <mesh geometry={geometry} castShadow>
-      <meshStandardMaterial
-        color={ROUTE_STYLE.color}
-        emissive={ROUTE_STYLE.emissive}
-        emissiveIntensity={ROUTE_STYLE.emissiveIntensity}
-        roughness={ROUTE_STYLE.roughness}
-        metalness={ROUTE_STYLE.metalness}
-        side={THREE.DoubleSide}
-      />
+      <meshStandardMaterial {...ROUTE_STYLE} side={THREE.DoubleSide} />
     </mesh>
   );
 }

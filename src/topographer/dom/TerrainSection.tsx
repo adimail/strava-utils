@@ -34,7 +34,7 @@ export function TerrainSection() {
     settings.resolution,
     {
       enabled: !!trackId && !!metadata && loadingPhase === "TERRAIN",
-      onInitialize: (size: number) =>
+      onInitialize: (size) =>
         initializeElevationData(size, metadata?.stats.minEle || 0),
       onChunkLoad: (chunk) => {
         if (!geometry || !metadata) return;
@@ -42,10 +42,10 @@ export function TerrainSection() {
         const pos = geometry.attributes.position as THREE.BufferAttribute;
         const minEle = metadata.stats.minEle;
         const vExag = settings.verticalExaggeration;
-
+        const baseExag = settings.exaggeration;
         chunk.gridIndices.forEach((idx, i) => {
           const rawEle = chunk.elevations[i];
-          const scaledY = (minEle + (rawEle - minEle) * vExag) * visualScale;
+          const scaledY = (baseExag + (rawEle - minEle) * vExag) * visualScale;
           pos.setY(idx, scaledY);
         });
         pos.needsUpdate = true;
@@ -60,7 +60,6 @@ export function TerrainSection() {
   }, [geometry, setTerrain]);
 
   if (!isLoading && progress < 100 && loadingPhase === "TERRAIN") return null;
-
   return (
     <div className="flex justify-between items-center text-[10px] font-mono">
       <span className="text-white/40 uppercase">Terrain</span>

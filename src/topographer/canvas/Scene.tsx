@@ -33,7 +33,12 @@ export function TopographerScene() {
       <TopographerRoute />
       <RouteMarker />
 
-      <OrbitControls makeDefault />
+      <OrbitControls
+        makeDefault
+        minDistance={500}
+        maxDistance={20000}
+        maxPolarAngle={Math.PI / 2.05}
+      />
     </Canvas>
   );
 }

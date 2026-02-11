@@ -23,24 +23,18 @@ export function RouteMarker() {
       loadingPhase === "TERRAIN"
     )
       return null;
-
     const p = routePath[hoveredPointIndex];
     const { width, height } = metadata.dimensions;
-    const { resolution, verticalExaggeration } = settings;
+    const { resolution, verticalExaggeration, exaggeration } = settings;
     const minElevation = metadata.stats.minEle;
-
     const gridX = ((p.x + width / 2) / width) * (resolution - 1);
     const gridY = ((height / 2 - p.y) / height) * (resolution - 1);
-
     const x0 = Math.max(0, Math.min(resolution - 1, Math.floor(gridX)));
     const y0 = Math.max(0, Math.min(resolution - 1, Math.floor(gridY)));
-    const idx = y0 * resolution + x0;
-
-    const rawH = elevationData[idx] || minElevation;
+    const rawH = elevationData[y0 * resolution + x0] || minElevation;
     const y =
-      (minElevation + (rawH - minElevation) * verticalExaggeration) *
+      (exaggeration + (rawH - minElevation) * verticalExaggeration) *
       visualScale;
-
     return new THREE.Vector3(
       p.x * visualScale,
       y + 20 * visualScale,
@@ -57,7 +51,6 @@ export function RouteMarker() {
   ]);
 
   if (!markerPosition) return null;
-
   return (
     <group position={markerPosition}>
       <mesh>
