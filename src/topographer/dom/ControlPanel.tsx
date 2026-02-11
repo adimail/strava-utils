@@ -3,7 +3,7 @@ import { TrackListSection } from "./TrackListSection";
 import { MapSection } from "./MapSection";
 import { TerrainSection } from "./TerrainSection";
 import { RouteSection } from "./RouteSection";
-import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { Trash2 } from "lucide-react";
 
 export function TopographerControlPanel() {

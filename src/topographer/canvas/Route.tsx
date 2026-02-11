@@ -1,4 +1,4 @@
-import { useTopographerStore } from "../store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { useMemo, useState, useEffect, useRef } from "react";
 import * as THREE from "three";
 

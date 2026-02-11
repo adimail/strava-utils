@@ -1,1 +1,1 @@
-export { apiFetch, ApiError } from "./backend";
+export { apiFetch, ApiError } from "./client";

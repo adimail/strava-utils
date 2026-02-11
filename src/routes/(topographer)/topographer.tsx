@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TopographerScene } from "@/features/topographer/components/Scene";
-import { TopographerControlPanel } from "@/components/topographer/TopographerControlPanel";
-import { ElevationProfile } from "@/features/topographer/components/ElevationProfile";
-import { InfoDrawer } from "@/features/topographer/components/InfoDrawer";
-import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { TopographerScene } from "@/topographer/canvas/Scene";
+import { TopographerControlPanel } from "@/topographer/dom/ControlPanel";
+import { ElevationProfile } from "@/topographer/dom/ElevationProfile";
+import { InfoDrawer } from "@/topographer/dom/InfoDrawer";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { Info } from "lucide-react";
 
 export const Route = createFileRoute("/(topographer)/topographer")({

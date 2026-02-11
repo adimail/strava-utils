@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { useTopographerStore } from "../store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { useMemo } from "react";
 
 export function RouteMarker() {

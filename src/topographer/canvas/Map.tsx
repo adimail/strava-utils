@@ -1,4 +1,4 @@
-import { useTopographerStore } from "../store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { useEffect, useState, useRef } from "react";
 
 export function TopographerMap() {

@@ -1,5 +1,4 @@
-// FILE: src/services/geometry.ts
-import { apiFetch } from "@/api/backend";
+import { apiFetch } from "@/api";
 
 export interface TrackMetadata {
   trackId: string;

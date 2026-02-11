@@ -1,4 +1,4 @@
-import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { useRoutePath } from "@/hooks/useGeometryBackend";
 import { useEffect } from "react";
 

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { useMapFeatures } from "@/hooks/useGeometryBackend";
-import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { useEffect, useRef } from "react";
 
 export function MapSection() {

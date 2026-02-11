@@ -1,8 +1,7 @@
-// FILE: src/components/topographer/TrackListSection.tsx
 import { useTracksList, useDeleteTrack } from "@/hooks/useGeometryBackend";
-import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { Clock, Trash2, MapPin } from "lucide-react";
-import { apiFetch } from "@/api/backend";
+import { apiFetch } from "@/api";
 import { TrackMetadata } from "@/services/geometry";
 
 export function TrackListSection() {

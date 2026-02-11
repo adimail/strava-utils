@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { useTopographerStore } from "@/store/useTopographerStore";
 import { useProgressiveTerrainChunks } from "@/hooks/useGeometryBackend";
 import { useEffect, useMemo } from "react";
 
