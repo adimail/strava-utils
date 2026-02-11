@@ -4,6 +4,7 @@ import { TopographerTerrain } from "./Terrain";
 import { TopographerRoute } from "./Route";
 import { TopographerMap } from "./Map";
 import { RouteMarker } from "./RouteMarker";
+import { TerrainSkeleton } from "./TerrainSkeleton";
 
 export function TopographerScene() {
   return (
@@ -27,7 +28,7 @@ export function TopographerScene() {
       />
 
       <color attach="background" args={["#0a0a0a"]} />
-
+      <TerrainSkeleton />
       <TopographerTerrain />
       <TopographerMap />
       <TopographerRoute />

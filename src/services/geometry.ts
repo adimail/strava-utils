@@ -3,6 +3,7 @@ import { apiFetch } from "@/api";
 export interface TrackMetadata {
   trackId: string;
   name: string;
+  status: "processing" | "ready" | "error";
   stats: {
     distanceKm: number;
     elevationGain: number;

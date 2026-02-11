@@ -2,7 +2,13 @@ import { create } from "zustand";
 import * as THREE from "three";
 import { TrackMetadata } from "@/services/geometry";
 
-export type LoadingPhase = "IDLE" | "TERRAIN" | "ROUTE" | "MAP" | "COMPLETE";
+export type LoadingPhase =
+  | "IDLE"
+  | "PROCESSING"
+  | "TERRAIN"
+  | "ROUTE"
+  | "MAP"
+  | "COMPLETE";
 
 interface TopographerSettings {
   resolution: number;
@@ -56,7 +62,7 @@ export const useTopographerStore = create<TopographerState>((set) => ({
   isDrawerOpen: false,
   settings: {
     resolution: 128,
-    exaggeration: 20,
+    exaggeration: 50,
     verticalExaggeration: 1.0,
     routeWidth: 15,
     routeHeight: 10,
@@ -78,7 +84,8 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       routePath: null,
       terrainGeometry: null,
       routeGeometry: null,
-      loadingPhase: "TERRAIN",
+      // If status is not ready, we stay in processing mode
+      loadingPhase: metadata.status === "ready" ? "TERRAIN" : "PROCESSING",
       hoveredPointIndex: null,
     });
   },

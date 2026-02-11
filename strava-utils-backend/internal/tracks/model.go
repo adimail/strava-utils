@@ -6,6 +6,14 @@ import (
 	"github.com/adimail/strava-utils-backend/internal/geometry"
 )
 
+type ProcessingStatus string
+
+const (
+	StatusProcessing ProcessingStatus = "processing"
+	StatusReady      ProcessingStatus = "ready"
+	StatusError      ProcessingStatus = "error"
+)
+
 type Dimensions struct {
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
@@ -19,6 +27,7 @@ type TrackMetadata struct {
 	Dimensions Dimensions          `json:"dimensions"`
 	PointCount int                 `json:"pointCount"`
 	CreatedAt  time.Time           `json:"createdAt"`
+	Status     ProcessingStatus    `json:"status"` // New field
 }
 
 type TrackData struct {

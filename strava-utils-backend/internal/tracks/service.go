@@ -69,7 +69,6 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		})
 	}
 
-	// Calculate metric dimensions
 	topLeftX, topLeftY := proj.Forward(bbox.MaxLat, bbox.MinLon)
 	topRightX, _ := proj.Forward(bbox.MaxLat, bbox.MaxLon)
 	_, bottomLeftY := proj.Forward(bbox.MinLat, bbox.MinLon)
@@ -77,16 +76,15 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 	widthMeters := math.Abs(topRightX - topLeftX)
 	heightMeters := math.Abs(bottomLeftY - topLeftY)
 
-	stats := geometry.CalculateDetailedStats(rawPoints)
-
 	meta := TrackMetadata{
 		TrackID:    id,
 		Name:       filename,
-		Stats:      stats,
+		Stats:      geometry.CalculateDetailedStats(rawPoints),
 		BBox:       *bbox,
 		Dimensions: Dimensions{Width: widthMeters, Height: heightMeters},
 		PointCount: len(points),
 		CreatedAt:  time.Now().UTC(),
+		Status:     StatusProcessing, // Mark as processing initially
 	}
 
 	track := &TrackData{
@@ -98,6 +96,30 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 	if err := s.storage.SaveTrack(ctx, track); err != nil {
 		return nil, err
 	}
+
+	// START BACKGROUND TASK: Fetch elevations while frontend polls
+	go func() {
+		bgCtx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+
+		slog.Info("Starting background grid processing", "trackId", id)
+
+		// 128 is our standard initial resolution
+		_, err := s.GetFullTerrainGrid(bgCtx, id, 128)
+
+		// Update final status
+		updatedTrack, getErr := s.storage.GetTrack(bgCtx, id)
+		if getErr == nil {
+			if err != nil {
+				slog.Error("Background processing failed", "trackId", id, "error", err)
+				updatedTrack.Metadata.Status = StatusError
+			} else {
+				slog.Info("Background processing complete", "trackId", id)
+				updatedTrack.Metadata.Status = StatusReady
+			}
+			s.storage.SaveTrack(bgCtx, updatedTrack)
+		}
+	}()
 
 	return &meta, nil
 }

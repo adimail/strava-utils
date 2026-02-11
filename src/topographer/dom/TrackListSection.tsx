@@ -3,6 +3,7 @@ import { useTopographerStore } from "@/store/useTopographerStore";
 import { Clock, Trash2, MapPin } from "lucide-react";
 import { apiFetch } from "@/api";
 import { TrackMetadata } from "@/services/geometry";
+import { toast } from "react-hot-toast";
 
 export function TrackListSection() {
   const { data, isLoading } = useTracksList();
@@ -12,12 +13,38 @@ export function TrackListSection() {
   const tracks = data?.tracks ?? [];
 
   const handleLoadTrack = async (id: string) => {
-    try {
+    const loadTask = (async () => {
       const trackData = await apiFetch<TrackMetadata>(`/tracks/${id}`);
       setTrackMetadata(trackData);
-    } catch (e) {
-      console.error(e);
-    }
+
+      if (trackData.status === "processing") {
+        return new Promise((resolve, reject) => {
+          const check = async () => {
+            try {
+              const updated = await apiFetch<TrackMetadata>(`/tracks/${id}`);
+              if (updated.status === "ready") {
+                setTrackMetadata(updated);
+                resolve("Terrain data ready.");
+              } else if (updated.status === "error") {
+                reject("Processing failed.");
+              } else {
+                setTimeout(check, 2000);
+              }
+            } catch (e) {
+              reject(e);
+            }
+          };
+          check();
+        });
+      }
+      return "Track loaded.";
+    })();
+
+    toast.promise(loadTask, {
+      loading: "Opening exploration...",
+      success: (m) => m as string,
+      error: "Could not load track.",
+    });
   };
 
   if (isLoading)
