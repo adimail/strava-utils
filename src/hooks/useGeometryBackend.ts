@@ -116,8 +116,7 @@ export function useRoutePath(
     queryKey: geometryKeys.routePath(trackId || ""),
     queryFn: () => getRoutePath(trackId!),
     enabled: !!trackId && (options.enabled ?? true),
-    staleTime: Infinity,
-    gcTime: 1000 * 60 * 60,
+    staleTime: 0,
   });
 }
 
@@ -142,8 +141,7 @@ export function useMapFeatures(
     queryKey: geometryKeys.map(trackId || "", layers, resolution, zoom),
     queryFn: () => getMapFeatures(trackId!, { layers, resolution, zoom }),
     enabled: !!trackId && (options.enabled ?? true),
-    staleTime: Infinity,
-    gcTime: 1000 * 60 * 60,
+    staleTime: 0,
   });
 }
 
@@ -151,13 +149,10 @@ export function useMapFeatures(
 // TRACKS LIST
 // ============================================================================
 
-export function useTracksList(options: { enabled?: boolean } = {}) {
+export function useTracksList() {
   return useQuery({
     queryKey: geometryKeys.tracks(),
     queryFn: listTracks,
-    enabled: options.enabled ?? true,
-    staleTime: 1000 * 60,
-    refetchInterval: 1000 * 60 * 5,
   });
 }
 

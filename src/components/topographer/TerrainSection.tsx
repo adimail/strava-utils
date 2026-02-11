@@ -2,54 +2,50 @@ import * as THREE from "three";
 import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
 import { useProgressiveTerrainChunks } from "@/hooks/useGeometryBackend";
 import { useEffect, useMemo } from "react";
-import { ProjectionSystem } from "@/processors/projection/coordinateTransform";
 
 export function TerrainSection() {
-  const trackId = useTopographerStore((s) => s.trackId);
-  const metadata = useTopographerStore((s) => s.metadata);
-  const setTerrain = useTopographerStore((s) => s.setTerrain);
-
-  const resolution = 128;
+  const {
+    trackId,
+    metadata,
+    settings,
+    loadingPhase,
+    setLoadingPhase,
+    setTerrain,
+    initializeElevationData,
+    updateElevationChunk,
+  } = useTopographerStore();
 
   const geometry = useMemo(() => {
-    if (!metadata) return null;
-
-    const { bbox } = metadata;
-    const proj = new ProjectionSystem(bbox.centerLat, bbox.centerLon);
-
-    const topLeft = proj.toCartesian({ lat: bbox.maxLat, lon: bbox.minLon });
-    const topRight = proj.toCartesian({ lat: bbox.maxLat, lon: bbox.maxLon });
-    const bottomLeft = proj.toCartesian({ lat: bbox.minLat, lon: bbox.minLon });
-
-    const widthMeters = Math.abs(topRight.x - topLeft.x);
-    const heightMeters = Math.abs(bottomLeft.y - topLeft.y);
-
+    if (!metadata || !trackId) return null;
+    const { dimensions } = metadata;
     const geo = new THREE.PlaneGeometry(
-      widthMeters,
-      heightMeters,
-      resolution - 1,
-      resolution - 1,
+      dimensions.width,
+      dimensions.height,
+      settings.resolution - 1,
+      settings.resolution - 1,
     );
     geo.rotateX(-Math.PI / 2);
     return geo;
-  }, [metadata]);
+  }, [metadata, settings.resolution, trackId]);
 
   const { progress, isLoading } = useProgressiveTerrainChunks(
     trackId,
-    resolution,
+    settings.resolution,
     {
-      enabled: !!trackId && !!geometry,
-      onChunkComplete: (chunk) => {
+      enabled: !!trackId && loadingPhase === "TERRAIN",
+      onInitialize: (size: number) =>
+        initializeElevationData(size, metadata?.stats.minEle || 0),
+      onChunkLoad: (chunk) => {
         if (!geometry) return;
+        updateElevationChunk(chunk.gridIndices, chunk.elevations);
         const pos = geometry.attributes.position as THREE.BufferAttribute;
-
-        chunk.gridIndices.forEach((idx, i) => {
-          pos.setY(idx, chunk.elevations[i]);
-        });
-
+        chunk.gridIndices.forEach((idx, i) =>
+          pos.setY(idx, chunk.elevations[i]),
+        );
         pos.needsUpdate = true;
         geometry.computeVertexNormals();
       },
+      onComplete: () => setLoadingPhase("ROUTE"),
     },
   );
 
@@ -57,15 +53,14 @@ export function TerrainSection() {
     if (geometry) setTerrain(geometry);
   }, [geometry, setTerrain]);
 
-  return (
-    <div className="space-y-2">
-      <h3 className="text-xs font-bold uppercase text-white/40">Terrain</h3>
+  if (!isLoading && progress < 100 && loadingPhase === "TERRAIN") return null;
 
-      {isLoading && (
-        <div className="text-xs font-mono text-white/60">
-          Loading {progress.toFixed(0)}%
-        </div>
-      )}
+  return (
+    <div className="flex justify-between items-center text-[10px] font-mono">
+      <span className="text-white/40 uppercase">Terrain</span>
+      <span className={progress === 100 ? "text-green-400" : "text-brand"}>
+        {progress}%
+      </span>
     </div>
   );
 }

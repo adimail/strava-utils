@@ -18,19 +18,23 @@ interface TopographerState {
   loadingPhase: LoadingPhase;
   elevationData: Float32Array | null;
   routePath: { x: number; y: number }[] | null;
+  terrainGeometry: THREE.BufferGeometry | null;
+  routeGeometry: THREE.BufferGeometry | null;
   mapGeometries: Record<string, THREE.BufferGeometry>;
   settings: TopographerSettings;
   setTrackMetadata: (metadata: TrackMetadata) => void;
-  setTrackId: (id: string) => void;
   setLoadingPhase: (phase: LoadingPhase) => void;
   initializeElevationData: (size: number, defaultValue: number) => void;
   updateElevationChunk: (indices: number[], elevations: number[]) => void;
   setRoutePath: (path: { x: number; y: number }[]) => void;
+  setTerrain: (geo: THREE.BufferGeometry) => void;
+  setRoute: (geo: THREE.BufferGeometry) => void;
   setMapLayer: (key: string, geo: THREE.BufferGeometry) => void;
   updateSetting: <K extends keyof TopographerSettings>(
     key: K,
     value: TopographerSettings[K],
   ) => void;
+  reset: () => void;
 }
 
 export const useTopographerStore = create<TopographerState>((set) => ({
@@ -39,6 +43,8 @@ export const useTopographerStore = create<TopographerState>((set) => ({
   loadingPhase: "IDLE",
   elevationData: null,
   routePath: null,
+  terrainGeometry: null,
+  routeGeometry: null,
   mapGeometries: {},
   settings: {
     resolution: 128,
@@ -54,9 +60,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       mapGeometries: {},
       elevationData: null,
       routePath: null,
+      terrainGeometry: null,
+      routeGeometry: null,
       loadingPhase: "TERRAIN",
     }),
-  setTrackId: (trackId) => set({ trackId }),
   setLoadingPhase: (loadingPhase) => set({ loadingPhase }),
   initializeElevationData: (size, defaultValue) =>
     set({ elevationData: new Float32Array(size).fill(defaultValue) }),
@@ -70,12 +77,42 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       return { elevationData: newData };
     }),
   setRoutePath: (routePath) => set({ routePath }),
+  setTerrain: (terrainGeometry) => set({ terrainGeometry }),
+  setRoute: (routeGeometry) => set({ routeGeometry }),
   setMapLayer: (key, geo) =>
     set((state) => ({
       mapGeometries: { ...state.mapGeometries, [key]: geo },
     })),
   updateSetting: (key, value) =>
-    set((state) => ({
-      settings: { ...state.settings, [key]: value },
-    })),
+    set((state) => {
+      const newState = { settings: { ...state.settings, [key]: value } };
+      if (key === "resolution" && state.trackId) {
+        return {
+          ...newState,
+          loadingPhase: "TERRAIN" as LoadingPhase,
+          elevationData: null,
+          terrainGeometry: null,
+          routeGeometry: null,
+          mapGeometries: {},
+        };
+      }
+      return newState;
+    }),
+  reset: () => {
+    set((state) => {
+      state.terrainGeometry?.dispose();
+      state.routeGeometry?.dispose();
+      Object.values(state.mapGeometries).forEach((g) => g.dispose());
+      return {
+        trackId: null,
+        metadata: null,
+        loadingPhase: "IDLE",
+        elevationData: null,
+        routePath: null,
+        terrainGeometry: null,
+        routeGeometry: null,
+        mapGeometries: {},
+      };
+    });
+  },
 }));

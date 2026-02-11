@@ -1,6 +1,7 @@
 import { useUploadTrack } from "@/hooks/useGeometryBackend";
 import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
 import { useRef } from "react";
+import { Upload, FileType } from "lucide-react";
 
 export function UploadSection() {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -12,14 +13,12 @@ export function UploadSection() {
       const data = await mutateAsync(file);
       setTrackMetadata(data);
     } catch (e) {
-      console.error("Upload failed", e);
+      console.error(e);
     }
   };
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-xs font-bold uppercase text-white/40">Upload GPX</h3>
-
+    <div className="space-y-4">
       <input
         type="file"
         accept=".gpx"
@@ -31,13 +30,32 @@ export function UploadSection() {
         }}
       />
 
-      <button
-        onClick={() => fileRef.current?.click()}
-        disabled={isPending}
-        className="w-full py-3 rounded-xl bg-brand text-black font-bold hover:opacity-90 transition"
+      <div
+        onClick={() => !isPending && fileRef.current?.click()}
+        className={`relative group cursor-pointer border-2 border-dashed rounded-2xl p-8 transition-all duration-300 flex flex-col items-center gap-4 ${
+          isPending
+            ? "border-brand/20 bg-brand/5 cursor-wait"
+            : "border-white/10 hover:border-brand/40 hover:bg-white/5"
+        }`}
       >
-        {isPending ? "Uploading..." : "Select GPX"}
-      </button>
+        <div
+          className={`p-4 rounded-full transition-transform duration-500 ${isPending ? "bg-brand/20 animate-pulse" : "bg-white/5 group-hover:scale-110"}`}
+        >
+          {isPending ? (
+            <FileType className="w-8 h-8 text-brand" />
+          ) : (
+            <Upload className="w-8 h-8 text-white/20 group-hover:text-brand" />
+          )}
+        </div>
+        <div className="text-center">
+          <p className="text-sm font-bold">
+            {isPending ? "Analyzing GPX..." : "Drop GPX here"}
+          </p>
+          <p className="text-[10px] text-white/30 uppercase tracking-widest mt-1">
+            or click to browse
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,36 +1,35 @@
-import * as THREE from "three";
-import { useRouteGeometry } from "@/hooks/useGeometryBackend";
 import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { useRoutePath } from "@/hooks/useGeometryBackend";
 import { useEffect } from "react";
 
 export function RouteSection() {
-  const trackId = useTopographerStore((s) => s.trackId);
-  const setRoute = useTopographerStore((s) => s.setRoute);
-
-  const { data } = useRouteGeometry(trackId, 128, {
-    enabled: !!trackId,
-  });
+  const { trackId, loadingPhase, setRoutePath } = useTopographerStore();
+  const { data } = useRoutePath(trackId, { enabled: loadingPhase === "ROUTE" });
 
   useEffect(() => {
-    if (!data) return;
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(data.vertices, 3),
-    );
-    geo.setIndex(data.indices);
-    geo.computeVertexNormals();
-
-    setRoute(geo);
-  }, [data]);
+    if (data && loadingPhase === "ROUTE") {
+      setRoutePath(data.path);
+    }
+  }, [data, loadingPhase, setRoutePath]);
 
   return (
-    <div className="space-y-2">
-      <h3 className="text-xs font-bold uppercase text-white/40">Route</h3>
-      <div className="text-xs text-white/60">
-        {data ? `${data.triangleCount} triangles` : "Loading..."}
-      </div>
+    <div className="flex justify-between items-center text-[10px] font-mono">
+      <span className="text-white/40 uppercase">Route Path</span>
+      <span
+        className={
+          loadingPhase === "MAP" || loadingPhase === "COMPLETE"
+            ? "text-green-400"
+            : loadingPhase === "ROUTE"
+              ? "text-brand"
+              : "text-white/20"
+        }
+      >
+        {loadingPhase === "MAP" || loadingPhase === "COMPLETE"
+          ? "READY"
+          : loadingPhase === "ROUTE"
+            ? "CALCULATING"
+            : "PENDING"}
+      </span>
     </div>
   );
 }

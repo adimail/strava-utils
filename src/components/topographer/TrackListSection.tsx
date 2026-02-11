@@ -1,29 +1,73 @@
+// FILE: src/components/topographer/TrackListSection.tsx
 import { useTracksList, useDeleteTrack } from "@/hooks/useGeometryBackend";
+import { useTopographerStore } from "@/features/topographer/store/useTopographerStore";
+import { Clock, Trash2, MapPin } from "lucide-react";
+import { apiFetch } from "@/api/backend";
+import { TrackMetadata } from "@/services/geometry";
 
 export function TrackListSection() {
-  const { data } = useTracksList();
-  const { mutate } = useDeleteTrack();
+  const { data, isLoading } = useTracksList();
+  const { mutate: deleteMutate } = useDeleteTrack();
+  const setTrackMetadata = useTopographerStore((s) => s.setTrackMetadata);
 
   const tracks = data?.tracks ?? [];
 
-  return (
-    <div className="space-y-3">
-      <h3 className="text-xs font-bold uppercase text-white/40">
-        Saved Tracks
-      </h3>
+  const handleLoadTrack = async (id: string) => {
+    try {
+      const trackData = await apiFetch<TrackMetadata>(`/tracks/${id}`);
+      setTrackMetadata(trackData);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
-      <div className="space-y-2 max-h-40 overflow-y-auto">
-        {tracks.map((t) => (
-          <div
-            key={t.trackId}
-            className="flex justify-between text-xs bg-white/5 p-2 rounded"
-          >
-            <span>{t.name}</span>
-            <button onClick={() => mutate(t.trackId)} className="text-red-400">
-              Delete
-            </button>
-          </div>
-        ))}
+  if (isLoading)
+    return <div className="animate-pulse h-20 bg-white/5 rounded-xl" />;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 px-1">
+        <Clock className="w-3 h-3 text-white/20" />
+        <h3 className="text-[10px] font-bold uppercase text-white/30 tracking-widest">
+          Recent Explorations
+        </h3>
+      </div>
+
+      <div className="space-y-2 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+        {tracks.length === 0 ? (
+          <p className="text-[10px] text-white/20 text-center py-4 italic">
+            No saved tracks found
+          </p>
+        ) : (
+          tracks.map((t) => (
+            <div
+              key={t.trackId}
+              className="group flex items-center justify-between bg-white/5 hover:bg-white/10 p-3 rounded-xl border border-white/5 transition-all cursor-pointer"
+              onClick={() => handleLoadTrack(t.trackId)}
+            >
+              <div className="flex items-center gap-3">
+                <MapPin className="w-3.5 h-3.5 text-white/20 group-hover:text-brand transition-colors" />
+                <div className="flex flex-col">
+                  <span className="text-xs font-medium truncate max-w-[140px]">
+                    {t.name}
+                  </span>
+                  <span className="text-[9px] text-white/20 font-mono">
+                    {new Date(t.uploadedAt).toLocaleDateString()}
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteMutate(t.trackId);
+                }}
+                className="p-1.5 opacity-0 group-hover:opacity-100 hover:bg-red-500/20 text-red-400/60 hover:text-red-400 rounded-md transition-all"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
