@@ -15,6 +15,7 @@ interface TopographerSettings {
 interface TopographerState {
   trackId: string | null;
   metadata: TrackMetadata | null;
+  visualScale: number;
   loadingPhase: LoadingPhase;
   elevationData: Float32Array | null;
   routePath: { x: number; y: number }[] | null;
@@ -44,6 +45,7 @@ interface TopographerState {
 export const useTopographerStore = create<TopographerState>((set) => ({
   trackId: null,
   metadata: null,
+  visualScale: 1,
   loadingPhase: "IDLE",
   elevationData: null,
   routePath: null,
@@ -59,9 +61,17 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     routeWidth: 15,
     routeHeight: 10,
   },
-  setTrackMetadata: (metadata) =>
+  setTrackMetadata: (metadata) => {
+    const TARGET_SIZE = 5000;
+    const maxDim = Math.max(
+      metadata.dimensions.width,
+      metadata.dimensions.height,
+    );
+    const scale = TARGET_SIZE / maxDim;
+
     set({
       metadata,
+      visualScale: scale,
       trackId: metadata.trackId,
       mapGeometries: {},
       elevationData: null,
@@ -70,7 +80,8 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       routeGeometry: null,
       loadingPhase: "TERRAIN",
       hoveredPointIndex: null,
-    }),
+    });
+  },
   setLoadingPhase: (loadingPhase) => set({ loadingPhase }),
   initializeElevationData: (size, defaultValue) =>
     set({ elevationData: new Float32Array(size).fill(defaultValue) }),
@@ -115,6 +126,7 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       return {
         trackId: null,
         metadata: null,
+        visualScale: 1,
         loadingPhase: "IDLE",
         elevationData: null,
         routePath: null,

@@ -13,20 +13,21 @@ export function TerrainSection() {
     setTerrain,
     initializeElevationData,
     updateElevationChunk,
+    visualScale,
   } = useTopographerStore();
 
   const geometry = useMemo(() => {
     if (!metadata || !trackId) return null;
     const { dimensions } = metadata;
     const geo = new THREE.PlaneGeometry(
-      dimensions.width,
-      dimensions.height,
+      dimensions.width * visualScale,
+      dimensions.height * visualScale,
       settings.resolution - 1,
       settings.resolution - 1,
     );
     geo.rotateX(-Math.PI / 2);
     return geo;
-  }, [metadata, settings.resolution, trackId]);
+  }, [metadata, settings.resolution, trackId, visualScale]);
 
   const { progress, isLoading } = useProgressiveTerrainChunks(
     trackId,
@@ -36,12 +37,17 @@ export function TerrainSection() {
       onInitialize: (size: number) =>
         initializeElevationData(size, metadata?.stats.minEle || 0),
       onChunkLoad: (chunk) => {
-        if (!geometry) return;
+        if (!geometry || !metadata) return;
         updateElevationChunk(chunk.gridIndices, chunk.elevations);
         const pos = geometry.attributes.position as THREE.BufferAttribute;
-        chunk.gridIndices.forEach((idx, i) =>
-          pos.setY(idx, chunk.elevations[i]),
-        );
+        const minEle = metadata.stats.minEle;
+        const vExag = settings.verticalExaggeration;
+
+        chunk.gridIndices.forEach((idx, i) => {
+          const rawEle = chunk.elevations[i];
+          const scaledY = (minEle + (rawEle - minEle) * vExag) * visualScale;
+          pos.setY(idx, scaledY);
+        });
         pos.needsUpdate = true;
         geometry.computeVertexNormals();
       },

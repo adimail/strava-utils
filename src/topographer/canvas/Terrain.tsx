@@ -4,12 +4,14 @@ import * as THREE from "three";
 
 export function TopographerTerrain() {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { elevationData, metadata, settings } = useTopographerStore();
+  const { elevationData, metadata, settings, visualScale } =
+    useTopographerStore();
 
   const geometry = useMemo(() => {
     if (!elevationData || !metadata) return null;
 
-    const { width, height } = metadata.dimensions;
+    const width = metadata.dimensions.width * visualScale;
+    const height = metadata.dimensions.height * visualScale;
     const { resolution, exaggeration, verticalExaggeration } = settings;
     const minElevation = metadata.stats.minEle;
 
@@ -20,28 +22,25 @@ export function TopographerTerrain() {
     const stepX = width / (resolution - 1);
     const stepZ = height / (resolution - 1);
     const gridOriginX = -width / 2;
-    const gridOriginZ = height / 2; // Three.js Z is positive towards viewer, but map coords usually -Z
-    // Actually, let's align with standard Three.js plane: X right, -Z forward (North)
-    // If we assume the data comes in row-major order from top-left (North-West):
+    const gridOriginZ = height / 2;
 
-    const floorY = minElevation - exaggeration;
+    const floorY = (minElevation - exaggeration) * visualScale;
 
-    // 1. Generate Vertices (Top Surface & Bottom Base)
     for (let i = 0; i < resolution * resolution; i++) {
       const row = Math.floor(i / resolution);
       const col = i % resolution;
 
       const x = gridOriginX + col * stepX;
-      const z = -(gridOriginZ - row * stepZ); // Flip Z to match standard 3D orientation
+      const z = -(gridOriginZ - row * stepZ);
 
       const rawEle = elevationData[i] || minElevation;
-      const y = minElevation + (rawEle - minElevation) * verticalExaggeration;
+      const y =
+        (minElevation + (rawEle - minElevation) * verticalExaggeration) *
+        visualScale;
 
-      // Top Vertex
       vertices.push(x, y, z);
     }
 
-    // Bottom Vertices
     for (let i = 0; i < resolution * resolution; i++) {
       const row = Math.floor(i / resolution);
       const col = i % resolution;
@@ -50,10 +49,8 @@ export function TopographerTerrain() {
       vertices.push(x, floorY, z);
     }
 
-    // 2. Generate Indices
     const bottomOffset = resolution * resolution;
 
-    // Top surface triangles
     for (let row = 0; row < resolution - 1; row++) {
       for (let col = 0; col < resolution - 1; col++) {
         const a = row * resolution + col;
@@ -65,7 +62,6 @@ export function TopographerTerrain() {
       }
     }
 
-    // Bottom surface triangles (reversed winding)
     for (let row = 0; row < resolution - 1; row++) {
       for (let col = 0; col < resolution - 1; col++) {
         const a = bottomOffset + row * resolution + col;
@@ -77,7 +73,6 @@ export function TopographerTerrain() {
       }
     }
 
-    // Sides
     const addSide = (idx1: number[], idx2: number[]) => {
       for (let i = 0; i < idx1.length - 1; i++) {
         const a = idx1[i];
@@ -125,6 +120,7 @@ export function TopographerTerrain() {
     settings.resolution,
     settings.exaggeration,
     settings.verticalExaggeration,
+    visualScale,
   ]);
 
   if (!geometry) return null;

@@ -11,6 +11,7 @@ export function TopographerRoute() {
     settings,
     loadingPhase,
     setLoadingPhase,
+    visualScale,
   } = useTopographerStore();
   const [drawProgress, setDrawProgress] = useState(0);
   const animationFinishedRef = useRef(false);
@@ -73,8 +74,10 @@ export function TopographerRoute() {
         tx * (1 - ty) * h10 +
         (1 - tx) * ty * h01 +
         tx * ty * h11;
-      const y = minElevation + (rawH - minElevation) * verticalExaggeration;
-      return new THREE.Vector3(p.x, y + 0.5, -p.y);
+      const y =
+        (minElevation + (rawH - minElevation) * verticalExaggeration) *
+        visualScale;
+      return new THREE.Vector3(p.x * visualScale, y + 0.5, -p.y * visualScale);
     });
 
     if (points3D.length < 2) return null;
@@ -160,6 +163,7 @@ export function TopographerRoute() {
     settings,
     loadingPhase,
     drawProgress,
+    visualScale,
   ]);
 
   if (!geometry) return null;

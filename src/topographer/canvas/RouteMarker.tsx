@@ -10,6 +10,7 @@ export function RouteMarker() {
     metadata,
     settings,
     loadingPhase,
+    visualScale,
   } = useTopographerStore();
 
   const markerPosition = useMemo(() => {
@@ -36,9 +37,15 @@ export function RouteMarker() {
     const idx = y0 * resolution + x0;
 
     const rawH = elevationData[idx] || minElevation;
-    const y = minElevation + (rawH - minElevation) * verticalExaggeration;
+    const y =
+      (minElevation + (rawH - minElevation) * verticalExaggeration) *
+      visualScale;
 
-    return new THREE.Vector3(p.x, y + 20, -p.y);
+    return new THREE.Vector3(
+      p.x * visualScale,
+      y + 20 * visualScale,
+      -p.y * visualScale,
+    );
   }, [
     hoveredPointIndex,
     routePath,
@@ -46,6 +53,7 @@ export function RouteMarker() {
     metadata,
     settings,
     loadingPhase,
+    visualScale,
   ]);
 
   if (!markerPosition) return null;

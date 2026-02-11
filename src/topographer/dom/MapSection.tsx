@@ -4,7 +4,8 @@ import { useTopographerStore } from "@/store/useTopographerStore";
 import { useEffect, useRef } from "react";
 
 export function MapSection() {
-  const { trackId, loadingPhase, setMapLayer } = useTopographerStore();
+  const { trackId, loadingPhase, setMapLayer, visualScale } =
+    useTopographerStore();
   const dataAppliedRef = useRef(false);
 
   const { data } = useMapFeatures(trackId, {
@@ -16,16 +17,22 @@ export function MapSection() {
     if (data && loadingPhase === "MAP" && !dataAppliedRef.current) {
       Object.entries(data).forEach(([key, mesh]) => {
         if (!mesh || !mesh.vertices || mesh.vertices.length === 0) return;
+
+        const scaledVertices = new Float32Array(mesh.vertices.length);
+        for (let i = 0; i < mesh.vertices.length; i++) {
+          scaledVertices[i] = mesh.vertices[i] * visualScale;
+        }
+
         const geo = new THREE.BufferGeometry();
         geo.setAttribute(
           "position",
-          new THREE.Float32BufferAttribute(mesh.vertices, 3),
+          new THREE.Float32BufferAttribute(scaledVertices, 3),
         );
         setMapLayer(key, geo);
       });
       dataAppliedRef.current = true;
     }
-  }, [data, loadingPhase, setMapLayer]);
+  }, [data, loadingPhase, setMapLayer, visualScale]);
 
   useEffect(() => {
     if (loadingPhase === "TERRAIN") {
