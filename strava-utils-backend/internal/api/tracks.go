@@ -29,6 +29,16 @@ func (h *TracksHandler) ListTracks(c *gin.Context) {
 	utils.SendJSON(c, 200, list)
 }
 
+func (h *TracksHandler) GetTrack(c *gin.Context) {
+	id := c.Param("id")
+	track, err := h.service.GetTrack(c.Request.Context(), id)
+	if err != nil {
+		utils.SendError(c, 404, "track not found", err)
+		return
+	}
+	utils.SendJSON(c, 200, track.Metadata)
+}
+
 func (h *TracksHandler) UploadTrack(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 50<<20)
 

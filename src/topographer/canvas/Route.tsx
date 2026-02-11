@@ -5,6 +5,7 @@ import { ANIMATION_CONFIG, ROUTE_STYLE } from "@/lib/constants";
 
 export function TopographerRoute() {
   const {
+    trackId,
     routePath,
     elevationData,
     metadata,
@@ -15,6 +16,11 @@ export function TopographerRoute() {
   } = useTopographerStore();
   const [drawProgress, setDrawProgress] = useState(0);
   const animationFinishedRef = useRef(false);
+
+  useEffect(() => {
+    animationFinishedRef.current = false;
+    setDrawProgress(0);
+  }, [trackId]);
 
   useEffect(() => {
     if (
@@ -37,7 +43,7 @@ export function TopographerRoute() {
       };
       requestAnimationFrame(animate);
     }
-  }, [loadingPhase, routePath, setLoadingPhase]);
+  }, [loadingPhase, routePath, setLoadingPhase, trackId]);
 
   const geometry = useMemo(() => {
     if (!routePath || !elevationData || !metadata || loadingPhase === "TERRAIN")

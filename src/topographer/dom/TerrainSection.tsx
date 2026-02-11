@@ -33,7 +33,7 @@ export function TerrainSection() {
     trackId,
     settings.resolution,
     {
-      enabled: !!trackId && loadingPhase === "TERRAIN",
+      enabled: !!trackId && !!metadata && loadingPhase === "TERRAIN",
       onInitialize: (size: number) =>
         initializeElevationData(size, metadata?.stats.minEle || 0),
       onChunkLoad: (chunk) => {

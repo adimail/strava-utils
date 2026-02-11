@@ -1,6 +1,6 @@
 export const ANIMATION_CONFIG = {
-  mapDuration: 9000,
-  routeDuration: 6000,
+  mapDuration: 3000,
+  routeDuration: 4000,
 };
 
 export const MAP_LAYER_COLORS: Record<string, string> = {

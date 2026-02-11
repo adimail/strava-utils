@@ -3,10 +3,15 @@ import { useEffect, useState, useRef } from "react";
 import { ANIMATION_CONFIG, MAP_LAYER_COLORS } from "@/lib/constants";
 
 export function TopographerMap() {
-  const { mapGeometries, loadingPhase, setLoadingPhase } =
+  const { trackId, mapGeometries, loadingPhase, setLoadingPhase } =
     useTopographerStore();
   const [mapProgress, setMapProgress] = useState(0);
   const animationFinishedRef = useRef(false);
+
+  useEffect(() => {
+    animationFinishedRef.current = false;
+    setMapProgress(0);
+  }, [trackId]);
 
   useEffect(() => {
     if (
@@ -29,7 +34,7 @@ export function TopographerMap() {
       };
       requestAnimationFrame(animate);
     }
-  }, [loadingPhase, mapGeometries, setLoadingPhase]);
+  }, [loadingPhase, mapGeometries, setLoadingPhase, trackId]);
 
   if (loadingPhase === "TERRAIN" || loadingPhase === "ROUTE") return null;
 
