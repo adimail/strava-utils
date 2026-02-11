@@ -22,6 +22,8 @@ interface TopographerState {
   routeGeometry: THREE.BufferGeometry | null;
   mapGeometries: Record<string, THREE.BufferGeometry>;
   settings: TopographerSettings;
+  hoveredPointIndex: number | null;
+  isDrawerOpen: boolean;
   setTrackMetadata: (metadata: TrackMetadata) => void;
   setLoadingPhase: (phase: LoadingPhase) => void;
   initializeElevationData: (size: number, defaultValue: number) => void;
@@ -30,6 +32,8 @@ interface TopographerState {
   setTerrain: (geo: THREE.BufferGeometry) => void;
   setRoute: (geo: THREE.BufferGeometry) => void;
   setMapLayer: (key: string, geo: THREE.BufferGeometry) => void;
+  setHoveredPointIndex: (index: number | null) => void;
+  setDrawerOpen: (isOpen: boolean) => void;
   updateSetting: <K extends keyof TopographerSettings>(
     key: K,
     value: TopographerSettings[K],
@@ -46,6 +50,8 @@ export const useTopographerStore = create<TopographerState>((set) => ({
   terrainGeometry: null,
   routeGeometry: null,
   mapGeometries: {},
+  hoveredPointIndex: null,
+  isDrawerOpen: false,
   settings: {
     resolution: 128,
     exaggeration: 20,
@@ -63,6 +69,7 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       terrainGeometry: null,
       routeGeometry: null,
       loadingPhase: "TERRAIN",
+      hoveredPointIndex: null,
     }),
   setLoadingPhase: (loadingPhase) => set({ loadingPhase }),
   initializeElevationData: (size, defaultValue) =>
@@ -83,6 +90,8 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     set((state) => ({
       mapGeometries: { ...state.mapGeometries, [key]: geo },
     })),
+  setHoveredPointIndex: (hoveredPointIndex) => set({ hoveredPointIndex }),
+  setDrawerOpen: (isDrawerOpen) => set({ isDrawerOpen }),
   updateSetting: (key, value) =>
     set((state) => {
       const newState = { settings: { ...state.settings, [key]: value } };
@@ -112,6 +121,8 @@ export const useTopographerStore = create<TopographerState>((set) => ({
         terrainGeometry: null,
         routeGeometry: null,
         mapGeometries: {},
+        hoveredPointIndex: null,
+        isDrawerOpen: false,
       };
     });
   },

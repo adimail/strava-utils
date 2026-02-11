@@ -3,6 +3,7 @@ import { OrbitControls, Grid } from "@react-three/drei";
 import { TopographerTerrain } from "./Terrain";
 import { TopographerRoute } from "./Route";
 import { TopographerMap } from "./Map";
+import { RouteMarker } from "./RouteMarker";
 
 export function TopographerScene() {
   return (
@@ -30,6 +31,7 @@ export function TopographerScene() {
       <TopographerTerrain />
       <TopographerMap />
       <TopographerRoute />
+      <RouteMarker />
 
       <OrbitControls makeDefault />
     </Canvas>
