@@ -2,13 +2,12 @@ import { useTopographerStore } from "@/store/useTopographerStore";
 import {
   X,
   Ruler,
-  Timer,
   Gauge,
   Map as MapIcon,
   TrendingUp,
   Mountain,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, ReactNode } from "react";
 import gsap from "gsap";
 
 export function InfoDrawer() {
@@ -122,7 +121,13 @@ export function InfoDrawer() {
   );
 }
 
-function StatCard({ label, value, icon }: any) {
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: ReactNode;
+}
+
+function StatCard({ label, value, icon }: StatCardProps) {
   return (
     <div className="p-4 rounded-2xl bg-white/5 border border-white/5">
       <div className="flex items-center gap-2 mb-1 text-white/40">

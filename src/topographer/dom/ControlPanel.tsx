@@ -4,6 +4,7 @@ import { MapSection } from "./MapSection";
 import { TerrainSection } from "./TerrainSection";
 import { RouteSection } from "./RouteSection";
 import { useTopographerStore } from "@/store/useTopographerStore";
+import { Slider } from "@/components/ui";
 import { Trash2 } from "lucide-react";
 
 export function TopographerControlPanel() {
@@ -38,7 +39,7 @@ export function TopographerControlPanel() {
               min={10}
               max={500}
               step={5}
-              onChange={(v: number) => updateSetting("exaggeration", v)}
+              onChange={(v) => updateSetting("exaggeration", v)}
             />
             <Slider
               label="Vertical Scale"
@@ -46,7 +47,7 @@ export function TopographerControlPanel() {
               min={0.1}
               max={5}
               step={0.1}
-              onChange={(v: number) => updateSetting("verticalExaggeration", v)}
+              onChange={(v) => updateSetting("verticalExaggeration", v)}
             />
             <Slider
               label="Route Height"
@@ -54,7 +55,7 @@ export function TopographerControlPanel() {
               min={1}
               max={100}
               step={1}
-              onChange={(v: number) => updateSetting("routeHeight", v)}
+              onChange={(v) => updateSetting("routeHeight", v)}
             />
             <Slider
               label="Route Width"
@@ -62,7 +63,7 @@ export function TopographerControlPanel() {
               min={1}
               max={50}
               step={1}
-              onChange={(v: number) => updateSetting("routeWidth", v)}
+              onChange={(v) => updateSetting("routeWidth", v)}
             />
 
             <div className="space-y-2">
@@ -74,7 +75,11 @@ export function TopographerControlPanel() {
                   <button
                     key={res}
                     onClick={() => updateSetting("resolution", res)}
-                    className={`py-2 text-[10px] font-mono rounded border transition-all ${settings.resolution === res ? "bg-brand text-black border-brand" : "bg-white/5 text-white/60 border-white/10"}`}
+                    className={`py-2 text-[10px] font-mono rounded border transition-all ${
+                      settings.resolution === res
+                        ? "bg-brand text-black border-brand"
+                        : "bg-white/5 text-white/60 border-white/10"
+                    }`}
                   >
                     {res}
                   </button>
@@ -94,26 +99,6 @@ export function TopographerControlPanel() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Slider({ label, value, min, max, step, onChange }: any) {
-  return (
-    <div className="space-y-2">
-      <div className="flex justify-between text-[10px] font-bold uppercase">
-        <span className="text-white/40">{label}</span>
-        <span className="text-brand">{value}</span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="w-full accent-brand h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
-      />
     </div>
   );
 }
