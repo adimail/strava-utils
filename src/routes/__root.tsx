@@ -13,7 +13,7 @@ function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       <Toaster
-        position="bottom-right"
+        position="top-right"
         reverseOrder={false}
         toastOptions={{
           className: "font-['Figtree',sans-serif] text-sm font-medium",
@@ -46,4 +46,3 @@ function RootLayout() {
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
 });
-

@@ -16,14 +16,16 @@ export function TerrainSkeleton() {
     }
   });
 
-  if (loadingPhase !== "PROCESSING" || !metadata) return null;
+  const isVisible = loadingPhase === "PROCESSING" || loadingPhase === "TERRAIN";
+
+  if (!isVisible || !metadata) return null;
 
   const width = metadata.dimensions.width * visualScale;
   const height = metadata.dimensions.height * visualScale;
 
   return (
-    <mesh ref={meshRef} rotation-x={-Math.PI / 2} position={[0, 0, 0]}>
-      <planeGeometry args={[width, height, 20, 20]} />
+    <mesh ref={meshRef} rotation-x={-Math.PI / 2} position={[0, 10, 0]}>
+      <planeGeometry args={[width, height, 40, 40]} />
       <meshStandardMaterial
         color="#fde047"
         emissive="#fde047"

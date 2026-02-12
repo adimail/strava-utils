@@ -11,10 +11,6 @@ import {
 } from "@/services/geometry";
 import { useState, useEffect } from "react";
 
-// ============================================================================
-// QUERY KEYS
-// ============================================================================
-
 export const geometryKeys = {
   all: ["geometry"] as const,
   tracks: () => [...geometryKeys.all, "tracks"] as const,
@@ -31,10 +27,6 @@ export const geometryKeys = {
   health: () => [...geometryKeys.all, "health"] as const,
 };
 
-// ============================================================================
-// UPLOAD TRACK
-// ============================================================================
-
 export function useUploadTrack() {
   const queryClient = useQueryClient();
 
@@ -47,10 +39,6 @@ export function useUploadTrack() {
   });
 }
 
-// ============================================================================
-// PROGRESSIVE TERRAIN LOADING
-// ============================================================================
-
 export function useProgressiveTerrainChunks(
   trackId: string | null,
   resolution: number = 128,
@@ -59,6 +47,7 @@ export function useProgressiveTerrainChunks(
     onInitialize?: (size: number) => void;
     onChunkLoad?: (chunk: TerrainChunk) => void;
     onComplete?: () => void;
+    onError?: (err: any) => void;
   } = {},
 ) {
   const [progress, setProgress] = useState(0);
@@ -67,6 +56,7 @@ export function useProgressiveTerrainChunks(
   useEffect(() => {
     if (!trackId || !options.enabled) return;
 
+    const controller = new AbortController();
     let isCancelled = false;
     const totalPoints = resolution * resolution;
     const CHUNK_SIZE = 100;
@@ -76,21 +66,29 @@ export function useProgressiveTerrainChunks(
       setIsLoading(true);
       setProgress(0);
       if (options.onInitialize) options.onInitialize(totalPoints);
-      for (let i = 0; i < totalChunks; i++) {
-        if (isCancelled) break;
-        try {
-          const chunk = await getTerrainChunk(trackId, i, resolution);
+
+      try {
+        for (let i = 0; i < totalChunks; i++) {
+          if (isCancelled) break;
+          const chunk = await getTerrainChunk(
+            trackId,
+            i,
+            resolution,
+            controller.signal,
+          );
           if (!isCancelled && options.onChunkLoad) {
             options.onChunkLoad(chunk);
             setProgress(Math.round(((i + 1) / totalChunks) * 100));
           }
-        } catch (e) {
-          console.error("Failed to load chunk", i, e);
         }
-      }
-      if (!isCancelled) {
+        if (!isCancelled) {
+          setIsLoading(false);
+          if (options.onComplete) options.onComplete();
+        }
+      } catch (e: any) {
+        if (e.name === "AbortError") return;
         setIsLoading(false);
-        if (options.onComplete) options.onComplete();
+        if (options.onError) options.onError(e);
       }
     };
 
@@ -98,15 +96,12 @@ export function useProgressiveTerrainChunks(
 
     return () => {
       isCancelled = true;
+      controller.abort();
     };
   }, [trackId, resolution, options.enabled]);
 
   return { progress, isLoading };
 }
-
-// ============================================================================
-// ROUTE PATH (2D)
-// ============================================================================
 
 export function useRoutePath(
   trackId: string | null,
@@ -119,10 +114,6 @@ export function useRoutePath(
     staleTime: 0,
   });
 }
-
-// ============================================================================
-// MAP FEATURES
-// ============================================================================
 
 export function useMapFeatures(
   trackId: string | null,
@@ -145,20 +136,12 @@ export function useMapFeatures(
   });
 }
 
-// ============================================================================
-// TRACKS LIST
-// ============================================================================
-
 export function useTracksList() {
   return useQuery({
     queryKey: geometryKeys.tracks(),
     queryFn: listTracks,
   });
 }
-
-// ============================================================================
-// DELETE TRACK
-// ============================================================================
 
 export function useDeleteTrack() {
   const queryClient = useQueryClient();
@@ -171,10 +154,6 @@ export function useDeleteTrack() {
     },
   });
 }
-
-// ============================================================================
-// HEALTH CHECK
-// ============================================================================
 
 export function useHealthCheck(
   options: { enabled?: boolean; refetchInterval?: number } = {},

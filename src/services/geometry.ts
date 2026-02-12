@@ -70,9 +70,11 @@ export async function getTerrainChunk(
   trackId: string,
   chunkIndex: number,
   resolution: number,
+  signal?: AbortSignal,
 ): Promise<TerrainChunk> {
   return apiFetch<TerrainChunk>(
     `/tracks/${trackId}/terrain/chunk/${chunkIndex}?res=${resolution}`,
+    { signal },
   );
 }
 

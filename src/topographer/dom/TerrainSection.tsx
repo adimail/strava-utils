@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { useTopographerStore } from "@/store/useTopographerStore";
 import { useProgressiveTerrainChunks } from "@/hooks/useGeometryBackend";
 import { useEffect, useMemo } from "react";
+import { toast } from "react-hot-toast";
 
 export function TerrainSection() {
   const {
@@ -15,6 +16,16 @@ export function TerrainSection() {
     updateElevationChunk,
     visualScale,
   } = useTopographerStore();
+
+  useEffect(() => {
+    if (loadingPhase === "TERRAIN") {
+      toast.loading(`Regenerating terrain: ${settings.resolution}px...`, {
+        id: "terrain-loading",
+      });
+    } else if (loadingPhase === "ROUTE" || loadingPhase === "COMPLETE") {
+      toast.success("Terrain resolution updated", { id: "terrain-loading" });
+    }
+  }, [loadingPhase, settings.resolution]);
 
   const geometry = useMemo(() => {
     if (!metadata || !trackId) return null;
@@ -52,6 +63,9 @@ export function TerrainSection() {
         geometry.computeVertexNormals();
       },
       onComplete: () => setLoadingPhase("ROUTE"),
+      onError: () => {
+        toast.error("Failed to fetch terrain data", { id: "terrain-loading" });
+      },
     },
   );
 

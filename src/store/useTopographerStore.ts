@@ -84,7 +84,6 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       routePath: null,
       terrainGeometry: null,
       routeGeometry: null,
-      // If status is not ready, we stay in processing mode
       loadingPhase: metadata.status === "ready" ? "TERRAIN" : "PROCESSING",
       hoveredPointIndex: null,
     });
@@ -114,13 +113,19 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     set((state) => {
       const newState = { settings: { ...state.settings, [key]: value } };
       if (key === "resolution" && state.trackId) {
+        state.terrainGeometry?.dispose();
+        state.routeGeometry?.dispose();
+        Object.values(state.mapGeometries).forEach((g) => g.dispose());
+
         return {
           ...newState,
-          loadingPhase: "TERRAIN" as LoadingPhase,
+          loadingPhase: "TERRAIN",
           elevationData: null,
           terrainGeometry: null,
           routeGeometry: null,
           mapGeometries: {},
+          routePath: null,
+          hoveredPointIndex: null,
         };
       }
       return newState;
