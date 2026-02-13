@@ -88,7 +88,29 @@ services:
       timeout: 10s
       retries: 3
 
-  # 5. Frontend (Production Only)
+  # 5. Geometry Engine (Go Backend)
+  geometry-engine:
+    build:
+      context: ./strava-utils-backend
+      dockerfile: Dockerfile
+    container_name: geometry-engine
+    profiles: ["dev", "prod"]
+    ports:
+      - "8090:8090"
+    environment:
+      - ELEVATION_API_URL=http://opentopodata:5000
+      - TILE_SERVER_URL=http://tegola:8080
+      - REDIS_URL=redis:6379
+    depends_on:
+      opentopodata:
+        condition: service_healthy
+      tegola:
+        condition: service_started
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # 6. Frontend (Production Only)
   frontend:
     build:
       context: .
@@ -98,9 +120,7 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      opentopodata:
-        condition: service_healthy
-      tegola:
+      geometry-engine:
         condition: service_started
     networks:
       - app-network

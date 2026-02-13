@@ -66,6 +66,13 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // Backend go Proxy: localhost:8090/... -> localhost:8080/backend/...
+      "/backend": {
+        target: "http://localhost:8090",
+        changeOrigin: true,
+        secure: false,
+        pathRewrite: { "^/backend": "" },
+      },
     },
   },
 });

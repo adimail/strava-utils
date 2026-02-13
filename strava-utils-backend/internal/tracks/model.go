@@ -1,0 +1,75 @@
+package tracks
+
+import (
+	"time"
+
+	"github.com/adimail/strava-utils-backend/internal/geometry"
+)
+
+type ProcessingStatus string
+
+const (
+	StatusProcessing ProcessingStatus = "processing"
+	StatusReady      ProcessingStatus = "ready"
+	StatusError      ProcessingStatus = "error"
+)
+
+type Dimensions struct {
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
+type TrackMetadata struct {
+	TrackID    string              `json:"trackId"`
+	Name       string              `json:"name"`
+	Stats      geometry.TrackStats `json:"stats"`
+	BBox       geometry.BBox       `json:"bbox"`
+	Dimensions Dimensions          `json:"dimensions"`
+	PointCount int                 `json:"pointCount"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	Status     ProcessingStatus    `json:"status"` // New field
+}
+
+type TrackData struct {
+	Metadata   TrackMetadata             `json:"metadata"`
+	Points     []TrackPoint              `json:"points"`
+	Projection geometry.ProjectionSystem `json:"projection"`
+}
+
+type TrackPoint struct {
+	Lat float64 `json:"lat"`
+	Lon float64 `json:"lon"`
+	Ele float64 `json:"ele"`
+	X   float64 `json:"x"`
+	Y   float64 `json:"y"`
+}
+
+type TerrainChunk struct {
+	GridIndices []int     `json:"gridIndices"`
+	Elevations  []float64 `json:"elevations"`
+}
+
+type TerrainGridResponse struct {
+	Elevations []float64 `json:"elevations"`
+	Resolution int       `json:"resolution"`
+}
+
+type Point2D struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type RoutePathResponse struct {
+	Path []Point2D `json:"path"`
+}
+
+type TrackListResponse struct {
+	Tracks []TrackListItem `json:"tracks"`
+	Total  int             `json:"total"`
+}
+
+type TrackListItem struct {
+	TrackID    string    `json:"trackId"`
+	Name       string    `json:"name"`
+	UploadedAt time.Time `json:"uploadedAt"`
+}

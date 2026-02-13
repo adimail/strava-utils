@@ -1,19 +1,18 @@
-.PHONY: help setup preflight dev prod build clean down logs status
+.PHONY: help setup preflight dev prod build clean down backend-dev logs status backend logs-backend shell-backend
 
-# Colors for output
 RED := \033[0;31m
 GREEN := \033[0;32m
 YELLOW := \033[1;33m
 BLUE := \033[0;34m
 NC := \033[0m
 
-# Project variables
 PROJECT_NAME := strava-utils
 COMPOSE_FILE := docker-compose.yml
 DATA_DIR := data
 OSM_DIR := $(DATA_DIR)/osm
 CACHE_DIR := $(DATA_DIR)/cache
 ELEVATION_DIR := opentopodata/data
+BACKEND_DIR := strava-utils-backend
 
 help: ## Show this help message
 	@echo "$(BLUE)═══════════════════════════════════════════════════════$(NC)"
@@ -61,7 +60,16 @@ build: ## Build all Docker images
 	docker-compose -f $(COMPOSE_FILE) --profile prod build
 	@echo "$(GREEN)✓ Build complete$(NC)"
 
-dev: preflight ## Start development environment (backend services only)
+backend: ## [LOCAL] Run Go backend binary directly on your machine
+	@echo "$(GREEN)Running Geometry Engine locally (native binary)...$(NC)"
+	@cd $(BACKEND_DIR) && \
+		ELEVATION_API_URL=http://localhost:5000 \
+		TILE_SERVER_URL=http://localhost:8080 \
+		REDIS_URL=localhost:6379 \
+		GIN_MODE=debug \
+		go run main.go
+
+dev: preflight ## Start development environment (all backend services)
 	@echo "$(GREEN)Starting development environment...$(NC)"
 	@echo "$(YELLOW)Starting backend services (PostgreSQL, Tegola, OpenTopoData)...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) --profile dev up -d osm-db tegola opentopodata
@@ -87,9 +95,54 @@ dev: preflight ## Start development environment (backend services only)
 	@echo "$(BLUE)  Services Running:$(NC)"
 	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
 	@echo ""
-	@echo "  $(GREEN)PostgreSQL:$(NC)    localhost:5433"
-	@echo "  $(GREEN)Tile Server:$(NC)   localhost:8080"
-	@echo "  $(GREEN)Elevation API:$(NC) localhost:5000"
+	@echo "  $(GREEN)PostgreSQL:$(NC)       localhost:5433"
+	@echo "  $(GREEN)Tile Server:$(NC)      localhost:8080"
+	@echo "  $(GREEN)Elevation API:$(NC)    localhost:5000"
+	@echo ""
+	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
+	@echo "$(BLUE)  Start Frontend:$(NC)"
+	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
+	@echo ""
+	@echo "  Run in a new terminal:"
+	@echo "  $(GREEN)bun run dev$(NC)"
+	@echo ""
+	@echo "  Frontend will be available at: $(GREEN)http://localhost:3000$(NC)"
+	@echo ""
+	@echo "$(YELLOW)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
+	@echo ""
+	@echo "View logs: $(GREEN)make logs$(NC)"
+	@echo "Stop services: $(GREEN)make down$(NC)"
+	@echo ""
+
+dev-all: preflight ## Start development environment (all backend services)
+	@echo "$(GREEN)Starting development environment...$(NC)"
+	@echo "$(YELLOW)Starting backend services (PostgreSQL, Tegola, OpenTopoData)...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) --profile dev up -d osm-db tegola opentopodata geometry-engine
+	@echo ""
+	@echo "$(GREEN)✓ Backend services started$(NC)"
+	@echo ""
+	@echo "$(YELLOW)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
+	@echo "$(YELLOW)  Waiting for services to be ready...$(NC)"
+	@echo "$(YELLOW)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
+	@sleep 5
+	@echo ""
+	@if [ -z "$$(docker exec osm-postgres psql -U osm -d osm -tAc \"SELECT count(*) FROM planet_osm_line;\" 2>/dev/null)" ]; then \
+		echo "$(YELLOW)⚠ OSM data not imported yet!$(NC)"; \
+		echo ""; \
+		echo "  Import OSM data with:"; \
+		echo "  $(GREEN)make import-osm$(NC)"; \
+		echo ""; \
+	else \
+		echo "$(GREEN)✓ OSM data is already imported$(NC)"; \
+		echo ""; \
+	fi
+	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
+	@echo "$(BLUE)  Services Running:$(NC)"
+	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
+	@echo ""
+	@echo "  $(GREEN)PostgreSQL:$(NC)       localhost:5433"
+	@echo "  $(GREEN)Tile Server:$(NC)      localhost:8080"
+	@echo "  $(GREEN)Elevation API:$(NC)    localhost:5000"
 	@echo ""
 	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
 	@echo "$(BLUE)  Start Frontend:$(NC)"
@@ -123,15 +176,18 @@ prod: preflight build ## Start production environment (all services including fr
 		echo "  Import OSM data with:"; \
 		echo "  $(GREEN)make import-osm$(NC)"; \
 		echo ""; \
+	else \
+		echo "$(GREEN)✓ OSM data is already imported$(NC)"; \
+		echo ""; \
 	fi
 	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
 	@echo "$(BLUE)  Production Services:$(NC)"
 	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
 	@echo ""
-	@echo "  $(GREEN)Application:$(NC)   http://localhost:3000"
-	@echo "  $(GREEN)Tile Server:$(NC)   http://localhost:8080"
-	@echo "  $(GREEN)Elevation API:$(NC) http://localhost:5000"
-	@echo "  $(GREEN)PostgreSQL:$(NC)    localhost:5433"
+	@echo "  $(GREEN)Application:$(NC)      http://localhost:3000"
+	@echo "  $(GREEN)Tile Server:$(NC)      http://localhost:8080"
+	@echo "  $(GREEN)Elevation API:$(NC)    http://localhost:5000"
+	@echo "  $(GREEN)PostgreSQL:$(NC)       localhost:5433"
 	@echo ""
 	@echo "$(YELLOW)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
 
@@ -179,6 +235,9 @@ logs-tiles: ## Show Tegola logs
 logs-elevation: ## Show OpenTopoData logs
 	docker-compose -f $(COMPOSE_FILE) logs -f opentopodata
 
+logs-backend: ## Show Geometry Engine logs
+	docker-compose -f $(COMPOSE_FILE) logs -f geometry-engine
+
 logs-frontend: ## Show frontend logs (production only)
 	docker-compose -f $(COMPOSE_FILE) logs -f frontend
 
@@ -192,19 +251,19 @@ status: ## Show status of all services
 	@echo "$(BLUE)  Health Checks$(NC)"
 	@echo "$(BLUE)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)"
 	@echo ""
-	@printf "  PostgreSQL:    "
+	@printf "  PostgreSQL:      "
 	@if docker exec osm-postgres pg_isready -U osm -d osm > /dev/null 2>&1; then \
 		echo "$(GREEN)✓ Running$(NC)"; \
 	else \
 		echo "$(RED)✗ Not Running$(NC)"; \
 	fi
-	@printf "  Tile Server:   "
+	@printf "  Tile Server:     "
 	@if curl -sf http://localhost:8080/capabilities > /dev/null 2>&1; then \
 		echo "$(GREEN)✓ Running$(NC)"; \
 	else \
 		echo "$(RED)✗ Not Running$(NC)"; \
 	fi
-	@printf "  Elevation API: "
+	@printf "  Elevation API:   "
 	@if curl -sf http://localhost:5000/health > /dev/null 2>&1; then \
 		echo "$(GREEN)✓ Running$(NC)"; \
 	else \
@@ -223,6 +282,9 @@ restart-prod: down ## Restart all services in production mode
 shell-db: ## Open PostgreSQL shell
 	docker exec -it osm-postgres psql -U osm -d osm
 
+shell-backend: ## Open shell in Geometry Engine container
+	docker exec -it geometry-engine sh
+
 shell-frontend: ## Open shell in frontend container (production only)
 	docker exec -it strava-utils-ui sh
 
@@ -232,9 +294,8 @@ install: ## Install Node.js dependencies
 	@echo "$(GREEN)✓ Dependencies installed$(NC)"
 
 dev-full: install setup ## Full development setup (install deps, create dirs, start services)
-	@$(MAKE) dev
+	@$(MAKE) dev-all
 
-# Hidden target for first-time users
 first-run: ## Complete first-time setup and start
 	@echo "$(GREEN)═══════════════════════════════════════════════════════$(NC)"
 	@echo "$(GREEN)  Welcome to StravaMap3D!$(NC)"
