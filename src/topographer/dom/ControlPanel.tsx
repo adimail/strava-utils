@@ -3,6 +3,7 @@ import { TrackListSection } from "./TrackListSection";
 import { MapSection } from "./MapSection";
 import { TerrainSection } from "./TerrainSection";
 import { RouteSection } from "./RouteSection";
+import { ExportSTLButton } from "./ExportSTLButton";
 import { useTopographerStore } from "@/store/useTopographerStore";
 import { Slider } from "@/components/ui";
 import { Trash2 } from "lucide-react";
@@ -92,6 +93,11 @@ export function TopographerControlPanel() {
             <TerrainSection />
             <RouteSection />
             <MapSection />
+          </div>
+
+          {/* STL Export — appears as soon as terrain geometry is available */}
+          <div className="pt-2 border-t border-white/5">
+            <ExportSTLButton />
           </div>
 
           <div className="text-[10px] font-mono text-white/20 uppercase text-center pt-4">
