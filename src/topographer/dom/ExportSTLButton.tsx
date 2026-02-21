@@ -16,6 +16,7 @@ export function ExportSTLButton() {
   const {
     elevationData,
     routePath,
+    mapGeometries,
     metadata,
     settings,
     visualScale,
@@ -78,7 +79,13 @@ export function ExportSTLButton() {
         if (routeGeo) geos.push(routeGeo);
       }
 
-      // ── 3. Rescale ALL geometries uniformly so the longest base = 15 cm ──
+      // ── 3. Map Features (Buildings, Water) ────────────────────────────────
+      // Clone them so we don't mutate the scene objects during rescaling
+      Object.values(mapGeometries).forEach((geo) => {
+        geos.push(geo.clone());
+      });
+
+      // ── 4. Rescale ALL geometries uniformly so the longest base = 15 cm ──
       //       STL units are millimetres, so target = 150 mm.
       rescaleGeometriesToPrintSize(
         geos,
@@ -92,7 +99,7 @@ export function ExportSTLButton() {
 
       exportToSTL(geos, `${trackName}.stl`);
 
-      // Dispose temporary geometries
+      // Dispose temporary geometries (clones and generated solids)
       geos.forEach((g) => g.dispose());
 
       toast.success("STL exported (15 cm base)", { id: toastId });
@@ -110,7 +117,7 @@ export function ExportSTLButton() {
       disabled={isExporting}
       title={
         isReady
-          ? "Export terrain + route as a printable STL solid (15 cm longest side)"
+          ? "Export terrain + route + features as a printable STL solid (15 cm longest side)"
           : "Waiting for terrain to finish loading…"
       }
       className={`
