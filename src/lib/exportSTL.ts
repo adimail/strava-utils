@@ -1,18 +1,8 @@
 import * as THREE from "three";
 
-/**
- * Writes a binary STL from an array of BufferGeometries.
- * Returns the DataView containing the STL binary data.
- *
- * Axis convention fix — Three.js (Y-up) → STL/Blender (Z-up):
- *   X  →  X
- *   Y  →  Z   (Three.js "up" becomes Blender "up")
- *   Z  →  -Y  (Three.js depth axis, negated)
- */
 export function generateSTL(geometries: THREE.BufferGeometry[]): ArrayBuffer {
-  // Remap one vertex from Three.js space to STL/Blender space
   const toSTL = (x: number, y: number, z: number): THREE.Vector3 =>
-    new THREE.Vector3(x, z, -y);
+    new THREE.Vector3(x, -z, y);
 
   const triangles: Array<[THREE.Vector3, THREE.Vector3, THREE.Vector3]> = [];
 
@@ -82,13 +72,9 @@ export function generateSTL(geometries: THREE.BufferGeometry[]): ArrayBuffer {
     off += 2;
   }
 
-  // Return the underlying ArrayBuffer — compatible with Blob, JSZip, and fetch
   return buffer;
 }
 
-/**
- * Triggers a browser download of a binary STL file.
- */
 export function exportToSTL(
   geometries: THREE.BufferGeometry[],
   filename: string = "terrain.stl",
@@ -102,8 +88,6 @@ export function exportToSTL(
   a.click();
   URL.revokeObjectURL(url);
 }
-
-// ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface TerrainExportParams {
   elevationData: Float32Array;
@@ -130,12 +114,6 @@ export interface RouteExportParams {
   visualScale: number;
 }
 
-// ─── Print scaling ────────────────────────────────────────────────────────────
-
-/**
- * Rescales geometries in-place so the largest XZ footprint dimension equals
- * `targetMm` millimetres (default 150 mm). STL files are conventionally in mm.
- */
 export function rescaleGeometriesToPrintSize(
   geometries: THREE.BufferGeometry[],
   dimWidth: number,
@@ -163,12 +141,6 @@ export function rescaleGeometriesToPrintSize(
   }
 }
 
-// ─── Terrain solid ────────────────────────────────────────────────────────────
-
-/**
- * Rebuilds the full closed terrain solid (top surface + flat bottom + 4 side
- * walls) using the same math as Terrain.tsx so the export matches the viewport.
- */
 export function buildTerrainSolid(
   p: TerrainExportParams,
 ): THREE.BufferGeometry {
@@ -196,7 +168,6 @@ export function buildTerrainSolid(
   const verts: number[] = [];
   const indices: number[] = [];
 
-  // ── Top surface ──────────────────────────────────────────────────────────────
   const TOP = 0;
   for (let row = 0; row < resolution; row++) {
     for (let col = 0; col < resolution; col++) {
@@ -218,7 +189,6 @@ export function buildTerrainSolid(
     }
   }
 
-  // ── Bottom face (flat, reversed winding = faces down) ────────────────────────
   const BOT = verts.length / 3;
   for (let row = 0; row < resolution; row++) {
     for (let col = 0; col < resolution; col++) {
@@ -235,12 +205,11 @@ export function buildTerrainSolid(
     }
   }
 
-  // ── Side walls ───────────────────────────────────────────────────────────────
   const addWall = (edgeTopIdxs: number[], reverse: boolean) => {
     const base = verts.length / 3;
     for (const ti of edgeTopIdxs) {
-      verts.push(verts[ti * 3], verts[ti * 3 + 1], verts[ti * 3 + 2]); // top
-      verts.push(verts[ti * 3], floorY, verts[ti * 3 + 2]); // bottom
+      verts.push(verts[ti * 3], verts[ti * 3 + 1], verts[ti * 3 + 2]);
+      verts.push(verts[ti * 3], floorY, verts[ti * 3 + 2]);
     }
     for (let i = 0; i < edgeTopIdxs.length - 1; i++) {
       const tl = base + i * 2,
@@ -276,11 +245,6 @@ export function buildTerrainSolid(
   return geo;
 }
 
-// ─── Route solid ─────────────────────────────────────────────────────────────
-
-/**
- * Rebuilds the route as a fully closed ribbon solid.
- */
 export function buildRouteSolid(
   p: RouteExportParams,
 ): THREE.BufferGeometry | null {
@@ -362,13 +326,12 @@ export function buildRouteSolid(
   for (let i = 0; i < divisions; i++) {
     const c = i * 4,
       nx = c + 4;
-    indices.push(c + 2, c + 3, nx + 2, c + 3, nx + 3, nx + 2); // top
-    indices.push(c + 0, nx + 0, c + 1, c + 1, nx + 0, nx + 1); // bottom
-    indices.push(c + 0, c + 2, nx + 0, c + 2, nx + 2, nx + 0); // left
-    indices.push(c + 1, nx + 1, c + 3, c + 3, nx + 1, nx + 3); // right
+    indices.push(c + 2, c + 3, nx + 2, c + 3, nx + 3, nx + 2);
+    indices.push(c + 0, nx + 0, c + 1, c + 1, nx + 0, nx + 1);
+    indices.push(c + 0, c + 2, nx + 0, c + 2, nx + 2, nx + 0);
+    indices.push(c + 1, nx + 1, c + 3, c + 3, nx + 1, nx + 3);
   }
 
-  // End caps
   indices.push(0, 2, 1, 1, 2, 3);
   const E = divisions * 4;
   indices.push(E + 0, E + 1, E + 2, E + 1, E + 3, E + 2);
