@@ -9,7 +9,7 @@ import { Slider } from "@/components/ui";
 import { Trash2 } from "lucide-react";
 
 export function TopographerControlPanel() {
-  const { trackId, settings, metadata, loadingPhase, updateSetting, reset } =
+  const { trackId, settings, metadata, updateSetting, reset } =
     useTopographerStore();
 
   return (
@@ -113,10 +113,6 @@ export function TopographerControlPanel() {
 
           <div className="pt-2 border-t border-white/5">
             <ExportSTLButton />
-          </div>
-
-          <div className="text-[10px] font-mono text-white/20 uppercase text-center pt-4">
-            Phase: {loadingPhase}
           </div>
         </div>
       )}

@@ -74,12 +74,4 @@ export function TerrainSection() {
   }, [geometry, setTerrain]);
 
   if (!isLoading && progress < 100 && loadingPhase === "TERRAIN") return null;
-  return (
-    <div className="flex justify-between items-center text-[10px] font-mono">
-      <span className="text-white/40 uppercase">Terrain</span>
-      <span className={progress === 100 ? "text-green-400" : "text-brand"}>
-        {progress}%
-      </span>
-    </div>
-  );
 }

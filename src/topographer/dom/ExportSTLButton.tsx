@@ -8,7 +8,7 @@ import {
 import { generateOBJ } from "@/lib/exportUtils";
 import { Download } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { useState } from "react";
+import { useState, useCallback, useMemo } from "react";
 import JSZip from "jszip";
 import * as THREE from "three";
 
@@ -27,136 +27,186 @@ export function ExportSTLButton() {
 
   const [isExporting, setIsExporting] = useState(false);
 
-  const hasData = !!elevationData && !!metadata;
-  if (!hasData) return null;
+  const isReady = useMemo(
+    () =>
+      loadingPhase === "COMPLETE" ||
+      loadingPhase === "MAP" ||
+      loadingPhase === "ROUTE",
+    [loadingPhase],
+  );
 
-  const isReady =
-    loadingPhase === "COMPLETE" ||
-    loadingPhase === "MAP" ||
-    loadingPhase === "ROUTE";
+  const handleExport = useCallback(async () => {
+    if (!elevationData || !metadata || isExporting) return;
 
-  const handleExport = async () => {
-    if (!elevationData || !metadata) {
-      toast.error("No terrain data to export.");
-      return;
-    }
+    const now = new Date();
+
+    const timestamp =
+      [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0"),
+      ].join("-") +
+      "_" +
+      [
+        String(now.getHours()).padStart(2, "0"),
+        String(now.getMinutes()).padStart(2, "0"),
+        String(now.getSeconds()).padStart(2, "0"),
+      ].join("-");
 
     setIsExporting(true);
     const toastId = toast.loading("Building 3D Model Archive...");
 
-    await new Promise((r) => setTimeout(r, 100));
-
-    try {
-      const terrainGeo = buildTerrainSolid({
-        elevationData,
-        dimWidth: metadata.dimensions.width,
-        dimHeight: metadata.dimensions.height,
-        resolution: settings.resolution,
-        exaggeration: settings.exaggeration,
-        verticalExaggeration: settings.verticalExaggeration,
-        minElevation: metadata.stats.minEle,
-        visualScale,
-      });
-
-      let routeGeo: THREE.BufferGeometry | null = null;
-      if (routePath && routePath.length >= 2) {
-        routeGeo = buildRouteSolid({
-          routePath,
+    requestAnimationFrame(async () => {
+      try {
+        const terrainGeo = buildTerrainSolid({
           elevationData,
           dimWidth: metadata.dimensions.width,
           dimHeight: metadata.dimensions.height,
           resolution: settings.resolution,
           exaggeration: settings.exaggeration,
           verticalExaggeration: settings.verticalExaggeration,
-          routeWidth: settings.routeWidth,
-          routeHeight: settings.routeHeight,
           minElevation: metadata.stats.minEle,
           visualScale,
         });
+
+        let routeGeo: THREE.BufferGeometry | null = null;
+
+        if (routePath && routePath.length >= 2) {
+          routeGeo = buildRouteSolid({
+            routePath,
+            elevationData,
+            dimWidth: metadata.dimensions.width,
+            dimHeight: metadata.dimensions.height,
+            resolution: settings.resolution,
+            exaggeration: settings.exaggeration,
+            verticalExaggeration: settings.verticalExaggeration,
+            routeWidth: settings.routeWidth,
+            routeHeight: settings.routeHeight,
+            minElevation: metadata.stats.minEle,
+            visualScale,
+          });
+        }
+
+        const featureGeos = Object.fromEntries(
+          Object.entries(mapGeometries).map(([k, v]) => [k, v.clone()]),
+        );
+
+        const allGeos: THREE.BufferGeometry[] = [
+          terrainGeo,
+          ...Object.values(featureGeos),
+          ...(routeGeo ? [routeGeo] : []),
+        ];
+
+        rescaleGeometriesToPrintSize(
+          allGeos,
+          metadata.dimensions.width,
+          metadata.dimensions.height,
+          visualScale,
+          PRINT_TARGET_MM,
+        );
+
+        const zip = new JSZip();
+        const trackName =
+          metadata.name?.replace(/[^a-z0-9]/gi, "_") ?? "terrain";
+
+        if (routeGeo) {
+          zip.file("route.stl", generateSTL([routeGeo]));
+        }
+
+        zip.file(
+          "terrain.stl",
+          generateSTL([terrainGeo, ...Object.values(featureGeos)]),
+        );
+
+        zip.file("combined.stl", generateSTL(allGeos));
+
+        zip.file(
+          "export_info.txt",
+          `Exported: ${now.toISOString()}
+Model: ${trackName}
+Print Size Target: ${PRINT_TARGET_MM}mm`,
+        );
+
+        const objMap: Record<string, THREE.BufferGeometry> = {
+          Terrain: terrainGeo,
+          ...featureGeos,
+          ...(routeGeo ? { Route: routeGeo } : {}),
+        };
+
+        zip.file("model.obj", generateOBJ(objMap));
+
+        const blob = await zip.generateAsync({
+          type: "blob",
+          compression: "DEFLATE",
+          compressionOptions: { level: 6 },
+        });
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${trackName}_3d_export_${timestamp}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        allGeos.forEach((g) => g.dispose());
+
+        toast.success("Export complete!", { id: toastId });
+      } catch (err) {
+        console.error(err);
+        toast.error("Export failed.", { id: toastId });
+      } finally {
+        setIsExporting(false);
       }
+    });
+  }, [
+    elevationData,
+    metadata,
+    routePath,
+    mapGeometries,
+    settings,
+    visualScale,
+    isExporting,
+  ]);
 
-      const featureGeos: Record<string, THREE.BufferGeometry> = {};
-      Object.entries(mapGeometries).forEach(([k, v]) => {
-        featureGeos[k] = v.clone();
-      });
-
-      const allGeos = [terrainGeo, ...Object.values(featureGeos)];
-      if (routeGeo) allGeos.push(routeGeo);
-
-      rescaleGeometriesToPrintSize(
-        allGeos,
-        metadata.dimensions.width,
-        metadata.dimensions.height,
-        visualScale,
-        PRINT_TARGET_MM,
-      );
-
-      const zip = new JSZip();
-      const trackName = metadata.name?.replace(/[^a-z0-9]/gi, "_") ?? "terrain";
-
-      if (routeGeo) {
-        const routeStl = generateSTL([routeGeo]);
-        zip.file("route.stl", routeStl);
-      }
-
-      const terrainOnlyGeos = [terrainGeo, ...Object.values(featureGeos)];
-      const terrainStl = generateSTL(terrainOnlyGeos);
-      zip.file("terrain.stl", terrainStl);
-
-      const combinedStl = generateSTL(allGeos);
-      zip.file("combined.stl", combinedStl);
-
-      const objMap: Record<string, THREE.BufferGeometry> = {
-        Terrain: terrainGeo,
-        ...featureGeos,
-      };
-      if (routeGeo) objMap["Route"] = routeGeo;
-
-      const objString = generateOBJ(objMap);
-      zip.file("model.obj", objString);
-
-      const content = await zip.generateAsync({ type: "blob" });
-      const url = URL.createObjectURL(content);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${trackName}_3d_export.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
-
-      allGeos.forEach((g) => g.dispose());
-      toast.success("Export complete!", { id: toastId });
-    } catch (e) {
-      console.error(e);
-      toast.error("Export failed.", { id: toastId });
-    } finally {
-      setIsExporting(false);
-    }
-  };
+  if (!elevationData || !metadata) return null;
 
   return (
     <button
       onClick={handleExport}
-      disabled={isExporting}
+      disabled={!isReady || isExporting}
       className={`
-        group flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl
-        border text-xs font-bold uppercase tracking-widest transition-all duration-200
-        disabled:opacity-50 disabled:cursor-wait active:scale-95
-        ${
-          isReady
-            ? "bg-brand/10 border-brand/30 text-brand hover:bg-brand/20 hover:border-brand/60"
-            : "bg-white/5 border-white/10 text-white/30 cursor-default"
-        }
-      `}
+      group relative w-full flex items-center justify-center gap-3
+      h-11 rounded-lg
+      bg-neutral-900
+      border border-neutral-800
+      text-neutral-200 text-sm font-medium
+      transition-all duration-200 ease-out
+      hover:border-yellow-400/60
+      hover:text-white
+      active:scale-[0.98]
+      disabled:opacity-40 disabled:cursor-not-allowed
+    `}
     >
-      <Download
-        size={14}
-        className={
-          isExporting
-            ? "animate-bounce"
-            : "group-hover:-translate-y-0.5 transition-transform"
-        }
+      <span
+        className={`
+        absolute inset-0 rounded-lg opacity-0
+        bg-gradient-to-r from-yellow-400/10 via-yellow-300/5 to-yellow-400/10
+        transition-opacity duration-300
+        group-hover:opacity-100
+      `}
       />
-      {isExporting ? "Building Archive..." : "Export 3D Model"}
+
+      <Download
+        size={16}
+        className={`
+        relative transition-transform duration-200
+        ${isExporting ? "animate-pulse" : "group-hover:-translate-y-0.5"}
+      `}
+      />
+
+      <span className="relative tracking-wide">
+        {isExporting ? "Building Archive…" : "Export 3D Model"}
+      </span>
     </button>
   );
 }
