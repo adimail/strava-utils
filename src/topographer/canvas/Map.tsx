@@ -1,5 +1,6 @@
 import { useTopographerStore } from "@/store/useTopographerStore";
 import { useEffect } from "react";
+import * as THREE from "three";
 import { MAP_LAYER_COLORS } from "@/lib/constants";
 
 export function TopographerMap() {
@@ -17,16 +18,14 @@ export function TopographerMap() {
   return (
     <group>
       {Object.entries(mapGeometries).map(([key, geo]) => (
-        <lineSegments key={key}>
-          <primitive object={geo} attach="geometry" />
-          <lineBasicMaterial
+        <mesh key={key} geometry={geo} castShadow receiveShadow>
+          <meshStandardMaterial
             color={MAP_LAYER_COLORS[key] || "#ffffff"}
-            transparent
-            opacity={0.8}
-            depthWrite={false}
-            depthTest={true}
+            roughness={0.8}
+            metalness={0.1}
+            side={THREE.DoubleSide}
           />
-        </lineSegments>
+        </mesh>
       ))}
     </group>
   );

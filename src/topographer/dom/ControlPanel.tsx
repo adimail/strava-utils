@@ -66,6 +66,22 @@ export function TopographerControlPanel() {
               step={1}
               onChange={(v) => updateSetting("routeWidth", v)}
             />
+            <Slider
+              label="Building Height"
+              value={settings.buildingsHeight}
+              min={0}
+              max={100}
+              step={1}
+              onChange={(v) => updateSetting("buildingsHeight", v)}
+            />
+            <Slider
+              label="Water Height"
+              value={settings.waterHeight}
+              min={0}
+              max={10}
+              step={0.5}
+              onChange={(v) => updateSetting("waterHeight", v)}
+            />
 
             <div className="space-y-2">
               <label className="text-[10px] uppercase text-white/40 font-bold">
@@ -95,7 +111,6 @@ export function TopographerControlPanel() {
             <MapSection />
           </div>
 
-          {/* STL Export — appears as soon as terrain geometry is available */}
           <div className="pt-2 border-t border-white/5">
             <ExportSTLButton />
           </div>

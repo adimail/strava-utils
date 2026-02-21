@@ -22,21 +22,21 @@ type MapConfig struct {
 	Layers     []string
 }
 
-type FeatureMesh struct {
-	Vertices []float32 `json:"vertices"`
-	Count    int       `json:"count"`
+type LayerData struct {
+	Polygons [][][]float32 `json:"polygons"`
+	Lines    [][]float32   `json:"lines"`
 }
 
 type MapFeatures struct {
-	Roads     *FeatureMesh `json:"roads"`
-	Water     *FeatureMesh `json:"water"`
-	Buildings *FeatureMesh `json:"buildings"`
-	Landuse   *FeatureMesh `json:"landuse"`
+	Roads     LayerData `json:"roads"`
+	Water     LayerData `json:"water"`
+	Buildings LayerData `json:"buildings"`
+	Landuse   LayerData `json:"landuse"`
 }
 
 func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfig) (*MapFeatures, error) {
 	sort.Strings(config.Layers)
-	cacheKey := fmt.Sprintf("map:v2:clipped:%s:%d:%d:%s", id, config.Resolution, config.Zoom, strings.Join(config.Layers, ","))
+	cacheKey := fmt.Sprintf("map:v3:clipped:%s:%d:%d:%s", id, config.Resolution, config.Zoom, strings.Join(config.Layers, ","))
 
 	var cached MapFeatures
 	if err := s.storage.GetJSON(ctx, cacheKey, &cached); err == nil {
@@ -45,11 +45,6 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 
 	res, err, _ := s.flight.Do(cacheKey, func() (interface{}, error) {
 		track, err := s.storage.GetTrack(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-
-		grid, err := s.GetFullTerrainGrid(ctx, id, config.Resolution)
 		if err != nil {
 			return nil, err
 		}
@@ -119,38 +114,11 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 		}
 		_ = g.Wait()
 
-		drape := func(x, y float64, offset float64) float32 {
-			res := config.Resolution
-			width := math.Abs(tRX - tLX)
-			height := math.Abs(bLY - tLY)
-
-			gx := (x - tLX) / (width / float64(res-1))
-			gy := (tLY - y) / (height / float64(res-1))
-
-			col0 := int(math.Floor(gx))
-			row0 := int(math.Floor(gy))
-
-			if col0 < 0 || col0 >= res-1 || row0 < 0 || row0 >= res-1 {
-				return float32(track.Metadata.Stats.MinEle + offset)
-			}
-
-			tx := gx - float64(col0)
-			ty := gy - float64(row0)
-
-			h00 := grid[row0*res+col0]
-			h10 := grid[row0*res+col0+1]
-			h01 := grid[(row0+1)*res+col0]
-			h11 := grid[(row0+1)*res+col0+1]
-
-			rawH := (1-tx)*(1-ty)*h00 + tx*(1-ty)*h10 + (1-tx)*ty*h01 + tx*ty*h11
-			return float32(rawH + offset)
-		}
-
 		features := &MapFeatures{
-			Roads:     flattenToLineSegments(geoms["roads"], 1.5, drape),
-			Water:     flattenToLineSegments(geoms["water"], 0.5, drape),
-			Buildings: flattenToLineSegments(geoms["buildings"], 3.0, drape),
-			Landuse:   flattenToLineSegments(geoms["landuse"], 0.2, drape),
+			Roads:     extractGeometry(geoms["roads"]),
+			Water:     extractGeometry(geoms["water"]),
+			Buildings: extractGeometry(geoms["buildings"]),
+			Landuse:   extractGeometry(geoms["landuse"]),
 		}
 
 		if err := s.storage.SaveJSON(ctx, cacheKey, features); err != nil {
@@ -166,46 +134,64 @@ func (s *Service) GetMapFeatures(ctx context.Context, id string, config MapConfi
 	return res.(*MapFeatures), nil
 }
 
-func flattenToLineSegments(geoms []orb.Geometry, offset float64, drape func(x, y float64, off float64) float32) *FeatureMesh {
-	var vertices []float32
-	addSegment := func(p1, p2 orb.Point) {
-		z1 := drape(p1.X(), p1.Y(), offset)
-		z2 := drape(p2.X(), p2.Y(), offset)
-		vertices = append(vertices, float32(p1.X()), z1, float32(-p1.Y()))
-		vertices = append(vertices, float32(p2.X()), z2, float32(-p2.Y()))
-	}
+func extractGeometry(geoms []orb.Geometry) LayerData {
+	var data LayerData
+	data.Polygons = make([][][]float32, 0)
+	data.Lines = make([][]float32, 0)
+
 	for _, g := range geoms {
 		switch geom := g.(type) {
+		case orb.Polygon:
+			var poly [][]float32
+			for _, ring := range geom {
+				var r []float32
+				for _, pt := range ring {
+					r = append(r, float32(pt[0]), float32(pt[1]))
+				}
+				if len(r) > 0 {
+					poly = append(poly, r)
+				}
+			}
+			if len(poly) > 0 {
+				data.Polygons = append(data.Polygons, poly)
+			}
+		case orb.MultiPolygon:
+			for _, p := range geom {
+				var poly [][]float32
+				for _, ring := range p {
+					var r []float32
+					for _, pt := range ring {
+						r = append(r, float32(pt[0]), float32(pt[1]))
+					}
+					if len(r) > 0 {
+						poly = append(poly, r)
+					}
+				}
+				if len(poly) > 0 {
+					data.Polygons = append(data.Polygons, poly)
+				}
+			}
 		case orb.LineString:
-			for i := 0; i < len(geom)-1; i++ {
-				addSegment(geom[i], geom[i+1])
+			var r []float32
+			for _, pt := range geom {
+				r = append(r, float32(pt[0]), float32(pt[1]))
+			}
+			if len(r) > 0 {
+				data.Lines = append(data.Lines, r)
 			}
 		case orb.MultiLineString:
 			for _, ls := range geom {
-				for i := 0; i < len(ls)-1; i++ {
-					addSegment(ls[i], ls[i+1])
+				var r []float32
+				for _, pt := range ls {
+					r = append(r, float32(pt[0]), float32(pt[1]))
 				}
-			}
-		case orb.Polygon:
-			for _, ring := range geom {
-				for i := 0; i < len(ring)-1; i++ {
-					addSegment(ring[i], ring[i+1])
-				}
-			}
-		case orb.MultiPolygon:
-			for _, poly := range geom {
-				for _, ring := range poly {
-					for i := 0; i < len(ring)-1; i++ {
-						addSegment(ring[i], ring[i+1])
-					}
+				if len(r) > 0 {
+					data.Lines = append(data.Lines, r)
 				}
 			}
 		}
 	}
-	if len(vertices) == 0 {
-		return &FeatureMesh{Vertices: []float32{}, Count: 0}
-	}
-	return &FeatureMesh{Vertices: vertices, Count: len(vertices) / 3}
+	return data
 }
 
 func projectTileFeature(geom orb.Geometry, z, x, y int, proj geometry.ProjectionSystem) orb.Geometry {
