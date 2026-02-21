@@ -1,4 +1,5 @@
 import { apiFetch } from "@/api";
+import { TextLabel } from "@/store/useTopographerStore";
 
 export interface TrackMetadata {
   trackId: string;
@@ -25,6 +26,7 @@ export interface TrackMetadata {
   dimensions: { width: number; height: number };
   pointCount: number;
   createdAt: string;
+  labels: TextLabel[];
 }
 
 export interface TerrainChunk {
@@ -64,6 +66,16 @@ export async function uploadGPXTrack(file: File): Promise<TrackMetadata> {
   });
   if (!response.ok) throw new Error("Upload failed");
   return response.json();
+}
+
+export async function updateTrackLabels(
+  trackId: string,
+  labels: TextLabel[],
+): Promise<TrackMetadata> {
+  return apiFetch<TrackMetadata>(`/tracks/${trackId}/labels`, {
+    method: "PUT",
+    data: labels,
+  });
 }
 
 export async function getTerrainChunk(

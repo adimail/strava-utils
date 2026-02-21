@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import * as THREE from "three";
-import { TrackMetadata } from "@/services/geometry";
+import { TrackMetadata, updateTrackLabels } from "@/services/geometry";
 
 export type LoadingPhase =
   | "IDLE"
@@ -18,7 +18,7 @@ export interface TextLabel {
   size: number;
   height: number;
   localRotation: number;
-  sink: number; // New property to ensure ground contact
+  sink: number;
 }
 
 interface TopographerSettings {
@@ -63,7 +63,11 @@ interface TopographerState {
     value: TopographerSettings[K],
   ) => void;
   addLabel: (label: TextLabel) => void;
-  updateLabel: (id: string, updates: Partial<TextLabel>) => void;
+  updateLabel: (
+    id: string,
+    updates: Partial<TextLabel>,
+    sync?: boolean,
+  ) => void;
   removeLabel: (id: string) => void;
   setPlacingLabelText: (text: string | null) => void;
   setActiveLabelId: (id: string | null) => void;
@@ -71,7 +75,7 @@ interface TopographerState {
   reset: () => void;
 }
 
-export const useTopographerStore = create<TopographerState>((set) => ({
+export const useTopographerStore = create<TopographerState>((set, get) => ({
   trackId: null,
   metadata: null,
   visualScale: 1,
@@ -115,7 +119,7 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       routeGeometry: null,
       loadingPhase: metadata.status === "ready" ? "TERRAIN" : "PROCESSING",
       hoveredPointIndex: null,
-      labels: [],
+      labels: metadata.labels || [],
       activeLabelId: null,
       placingLabelText: null,
       labelGeometries: {},
@@ -142,12 +146,21 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     })),
   setHoveredPointIndex: (hoveredPointIndex) => set({ hoveredPointIndex }),
   setDrawerOpen: (isDrawerOpen) => set({ isDrawerOpen }),
-  addLabel: (label) => set((state) => ({ labels: [...state.labels, label] })),
-  updateLabel: (id, updates) =>
+  addLabel: (label) => {
+    set((state) => ({ labels: [...state.labels, label] }));
+    const state = get();
+    if (state.trackId) updateTrackLabels(state.trackId, state.labels);
+  },
+  updateLabel: (id, updates, sync = true) => {
     set((state) => ({
       labels: state.labels.map((l) => (l.id === id ? { ...l, ...updates } : l)),
-    })),
-  removeLabel: (id) =>
+    }));
+    if (sync) {
+      const state = get();
+      if (state.trackId) updateTrackLabels(state.trackId, state.labels);
+    }
+  },
+  removeLabel: (id) => {
     set((state) => {
       const newGeos = { ...state.labelGeometries };
       if (newGeos[id]) {
@@ -159,7 +172,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
         labelGeometries: newGeos,
         activeLabelId: state.activeLabelId === id ? null : state.activeLabelId,
       };
-    }),
+    });
+    const state = get();
+    if (state.trackId) updateTrackLabels(state.trackId, state.labels);
+  },
   setPlacingLabelText: (text) => set({ placingLabelText: text }),
   setActiveLabelId: (id) => set({ activeLabelId: id }),
   setLabelGeometry: (id, geo) =>

@@ -20,6 +20,17 @@ type Dimensions struct {
 	Height float64 `json:"height"`
 }
 
+type TextLabel struct {
+	ID            string     `json:"id"`
+	Text          string     `json:"text"`
+	Position      [3]float64 `json:"position"`
+	Rotation      [4]float64 `json:"rotation"`
+	Size          float64    `json:"size"`
+	Height        float64    `json:"height"`
+	LocalRotation float64    `json:"localRotation"`
+	Sink          float64    `json:"sink"`
+}
+
 type TrackMetadata struct {
 	TrackID     string              `json:"trackId"`
 	Name        string              `json:"name"`
@@ -30,6 +41,7 @@ type TrackMetadata struct {
 	CreatedAt   time.Time           `json:"createdAt"`
 	Status      ProcessingStatus    `json:"status"`
 	ProgressPct int                 `json:"progressPct"`
+	Labels      []TextLabel         `json:"labels"`
 }
 
 type TrackData struct {
