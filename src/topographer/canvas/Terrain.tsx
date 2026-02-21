@@ -50,15 +50,25 @@ export function TopographerTerrain() {
     const height = metadata.dimensions.height * visualScale;
     const { resolution, exaggeration, verticalExaggeration } = settings;
     const minElevation = metadata.stats.minEle;
-    const geo = new THREE.BufferGeometry();
-    const vertices: number[] = [];
-    const indices: number[] = [];
-    const uvs: number[] = [];
+
+    const numVerts = resolution * resolution * 2 + resolution * 8;
+    const numIndices =
+      (resolution - 1) * (resolution - 1) * 12 + (resolution - 1) * 24;
+
+    const vertices = new Float32Array(numVerts * 3);
+    const uvs = new Float32Array(numVerts * 2);
+    const indices = new Uint32Array(numIndices);
+
+    let vIdx = 0,
+      uvIdx = 0,
+      iIdx = 0;
+
     const stepX = width / (resolution - 1);
     const stepZ = height / (resolution - 1);
     const gridOriginX = -width / 2;
     const gridOriginZ = height / 2;
     const floorY = 0;
+
     for (let i = 0; i < resolution * resolution; i++) {
       const row = Math.floor(i / resolution);
       const col = i % resolution;
@@ -66,66 +76,103 @@ export function TopographerTerrain() {
       const y =
         (exaggeration + (rawEle - minElevation) * verticalExaggeration) *
         visualScale;
-      vertices.push(gridOriginX + col * stepX, y, -(gridOriginZ - row * stepZ));
-      uvs.push(col / (resolution - 1), row / (resolution - 1));
+      vertices[vIdx++] = gridOriginX + col * stepX;
+      vertices[vIdx++] = y;
+      vertices[vIdx++] = -(gridOriginZ - row * stepZ);
+      uvs[uvIdx++] = col / (resolution - 1);
+      uvs[uvIdx++] = row / (resolution - 1);
     }
-    const bottomOffset = vertices.length / 3;
+
+    const bottomOffset = vIdx / 3;
+
     for (let i = 0; i < resolution * resolution; i++) {
       const row = Math.floor(i / resolution);
       const col = i % resolution;
-      vertices.push(
-        gridOriginX + col * stepX,
-        floorY,
-        -(gridOriginZ - row * stepZ),
-      );
-      uvs.push(col / (resolution - 1), row / (resolution - 1));
+      vertices[vIdx++] = gridOriginX + col * stepX;
+      vertices[vIdx++] = floorY;
+      vertices[vIdx++] = -(gridOriginZ - row * stepZ);
+      uvs[uvIdx++] = col / (resolution - 1);
+      uvs[uvIdx++] = row / (resolution - 1);
     }
+
     for (let row = 0; row < resolution - 1; row++) {
       for (let col = 0; col < resolution - 1; col++) {
         const a = row * resolution + col;
         const b = (row + 1) * resolution + col;
         const c = (row + 1) * resolution + (col + 1);
         const d = row * resolution + (col + 1);
-        indices.push(a, b, d, b, c, d);
+        indices[iIdx++] = a;
+        indices[iIdx++] = b;
+        indices[iIdx++] = d;
+        indices[iIdx++] = b;
+        indices[iIdx++] = c;
+        indices[iIdx++] = d;
       }
     }
-    geo.addGroup(0, indices.length, 0);
-    const bStart = indices.length;
+
+    const bStart = iIdx;
+
     for (let row = 0; row < resolution - 1; row++) {
       for (let col = 0; col < resolution - 1; col++) {
         const a = bottomOffset + row * resolution + col;
         const b = bottomOffset + (row + 1) * resolution + col;
         const c = bottomOffset + (row + 1) * resolution + (col + 1);
         const d = bottomOffset + row * resolution + (col + 1);
-        indices.push(a, d, b, b, d, c);
+        indices[iIdx++] = a;
+        indices[iIdx++] = d;
+        indices[iIdx++] = b;
+        indices[iIdx++] = b;
+        indices[iIdx++] = d;
+        indices[iIdx++] = c;
       }
     }
-    geo.addGroup(bStart, indices.length - bStart, 1);
-    const sStart = indices.length;
+
+    const sStart = iIdx;
+
     const addSide = (
       topIdxs: number[],
       isReverse: boolean,
       uvScaleX: number,
     ) => {
-      const sideBase = vertices.length / 3;
+      const sideBase = vIdx / 3;
       topIdxs.forEach((idx, i) => {
         const vx = vertices[idx * 3];
         const vy = vertices[idx * 3 + 1];
         const vz = vertices[idx * 3 + 2];
-        vertices.push(vx, vy, vz);
-        uvs.push(i * uvScaleX, 0);
-        vertices.push(vx, floorY, vz);
-        uvs.push(i * uvScaleX, 1);
+        vertices[vIdx++] = vx;
+        vertices[vIdx++] = vy;
+        vertices[vIdx++] = vz;
+        uvs[uvIdx++] = i * uvScaleX;
+        uvs[uvIdx++] = 0;
+        vertices[vIdx++] = vx;
+        vertices[vIdx++] = floorY;
+        vertices[vIdx++] = vz;
+        uvs[uvIdx++] = i * uvScaleX;
+        uvs[uvIdx++] = 1;
       });
       for (let i = 0; i < topIdxs.length - 1; i++) {
-        const a = sideBase + i * 2,
-          b = sideBase + (i + 1) * 2;
-        const c = sideBase + (i + 1) * 2 + 1,
-          d = sideBase + i * 2 + 1;
-        if (isReverse) indices.push(a, d, b, b, d, c);
-        else indices.push(a, b, d, b, c, d);
+        const a = sideBase + i * 2;
+        const b = sideBase + (i + 1) * 2;
+        const c = sideBase + (i + 1) * 2 + 1;
+        const d = sideBase + i * 2 + 1;
+        if (isReverse) {
+          indices[iIdx++] = a;
+          indices[iIdx++] = d;
+          indices[iIdx++] = b;
+          indices[iIdx++] = b;
+          indices[iIdx++] = d;
+          indices[iIdx++] = c;
+        } else {
+          indices[iIdx++] = a;
+          indices[iIdx++] = b;
+          indices[iIdx++] = d;
+          indices[iIdx++] = b;
+          indices[iIdx++] = c;
+          indices[iIdx++] = d;
+        }
       }
     };
+
     const n = [],
       s = [],
       w = [],
@@ -141,11 +188,18 @@ export function TopographerTerrain() {
     addSide(s, true, scale);
     addSide(w, true, scale);
     addSide(e, false, scale);
-    geo.addGroup(sStart, indices.length - sStart, 2);
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+
+    geo.addGroup(0, bStart, 0);
+    geo.addGroup(bStart, sStart - bStart, 1);
+    geo.addGroup(sStart, iIdx - sStart, 2);
+
     geo.computeVertexNormals();
+
     const mats = [
       new THREE.MeshStandardMaterial({
         color: 0x4a3a2e,

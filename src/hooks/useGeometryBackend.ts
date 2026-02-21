@@ -59,7 +59,7 @@ export function useProgressiveTerrainChunks(
     const controller = new AbortController();
     let isCancelled = false;
     const totalPoints = resolution * resolution;
-    const CHUNK_SIZE = 100;
+    const CHUNK_SIZE = 10000;
     const totalChunks = Math.ceil(totalPoints / CHUNK_SIZE);
 
     const load = async () => {

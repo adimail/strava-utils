@@ -84,7 +84,7 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		Dimensions: Dimensions{Width: widthMeters, Height: heightMeters},
 		PointCount: len(points),
 		CreatedAt:  time.Now().UTC(),
-		Status:     StatusProcessing, // Mark as processing initially
+		Status:     StatusProcessing,
 	}
 
 	track := &TrackData{
@@ -97,17 +97,14 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		return nil, err
 	}
 
-	// START BACKGROUND TASK: Fetch elevations while frontend polls
 	go func() {
-		bgCtx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
 
 		slog.Info("Starting background grid processing", "trackId", id)
 
-		// 128 is our standard initial resolution
 		_, err := s.GetFullTerrainGrid(bgCtx, id, 128)
 
-		// Update final status
 		updatedTrack, getErr := s.storage.GetTrack(bgCtx, id)
 		if getErr == nil {
 			if err != nil {
@@ -186,12 +183,12 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 		locations[i] = [2]float64{lat, lon}
 	}
 
-	batchSize := 100
+	batchSize := 1000
 	numBatches := (totalPoints + batchSize - 1) / batchSize
 	elevations := make([]float64, totalPoints)
 
 	g, gCtx := errgroup.WithContext(ctx)
-	g.SetLimit(10)
+	g.SetLimit(5)
 
 	for b := 0; b < numBatches; b++ {
 		start := b * batchSize
@@ -223,7 +220,7 @@ func (s *Service) GetTerrainChunk(ctx context.Context, id string, resolution, ch
 		return nil, err
 	}
 
-	const chunkSize = 100
+	const chunkSize = 10000
 	totalPoints := resolution * resolution
 	totalChunks := int(math.Ceil(float64(totalPoints) / float64(chunkSize)))
 

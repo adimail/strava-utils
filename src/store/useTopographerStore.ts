@@ -16,6 +16,8 @@ interface TopographerSettings {
   verticalExaggeration: number;
   routeWidth: number;
   routeHeight: number;
+  buildingsHeight: number;
+  waterHeight: number;
 }
 
 interface TopographerState {
@@ -64,8 +66,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     resolution: 128,
     exaggeration: 50,
     verticalExaggeration: 1.0,
-    routeWidth: 15,
-    routeHeight: 10,
+    routeWidth: 20,
+    routeHeight: 40,
+    buildingsHeight: 20,
+    waterHeight: 2,
   },
   setTrackMetadata: (metadata) => {
     const TARGET_SIZE = 5000;
