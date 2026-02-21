@@ -1,5 +1,5 @@
 import { apiFetch } from "@/api";
-import { TextLabel } from "@/store/useTopographerStore";
+import { TextLabel, TopographerSettings } from "@/store/useTopographerStore";
 
 export interface TrackMetadata {
   trackId: string;
@@ -27,6 +27,7 @@ export interface TrackMetadata {
   pointCount: number;
   createdAt: string;
   labels: TextLabel[];
+  settings: TopographerSettings;
 }
 
 export interface TerrainChunk {
@@ -75,6 +76,16 @@ export async function updateTrackLabels(
   return apiFetch<TrackMetadata>(`/tracks/${trackId}/labels`, {
     method: "PUT",
     data: labels,
+  });
+}
+
+export async function updateTrackSettings(
+  trackId: string,
+  settings: TopographerSettings,
+): Promise<TrackMetadata> {
+  return apiFetch<TrackMetadata>(`/tracks/${trackId}/settings`, {
+    method: "PUT",
+    data: settings,
   });
 }
 

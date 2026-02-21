@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import * as THREE from "three";
-import { TrackMetadata, updateTrackLabels } from "@/services/geometry";
+import {
+  TrackMetadata,
+  updateTrackLabels,
+  updateTrackSettings,
+} from "@/services/geometry";
+import debounce from "lodash/debounce";
 
 export type LoadingPhase =
   | "IDLE"
@@ -21,7 +26,7 @@ export interface TextLabel {
   sink: number;
 }
 
-interface TopographerSettings {
+export interface TopographerSettings {
   resolution: number;
   exaggeration: number;
   verticalExaggeration: number;
@@ -62,6 +67,7 @@ interface TopographerState {
     key: K,
     value: TopographerSettings[K],
   ) => void;
+  syncSettings: () => void;
   addLabel: (label: TextLabel) => void;
   updateLabel: (
     id: string,
@@ -74,6 +80,13 @@ interface TopographerState {
   setLabelGeometry: (id: string, geo: THREE.BufferGeometry) => void;
   reset: () => void;
 }
+
+const debouncedSyncSettings = debounce(
+  (trackId: string, settings: TopographerSettings) => {
+    updateTrackSettings(trackId, settings);
+  },
+  1000,
+);
 
 export const useTopographerStore = create<TopographerState>((set, get) => ({
   trackId: null,
@@ -120,6 +133,7 @@ export const useTopographerStore = create<TopographerState>((set, get) => ({
       loadingPhase: metadata.status === "ready" ? "TERRAIN" : "PROCESSING",
       hoveredPointIndex: null,
       labels: metadata.labels || [],
+      settings: metadata.settings || get().settings,
       activeLabelId: null,
       placingLabelText: null,
       labelGeometries: {},
@@ -182,9 +196,19 @@ export const useTopographerStore = create<TopographerState>((set, get) => ({
     set((state) => ({
       labelGeometries: { ...state.labelGeometries, [id]: geo },
     })),
-  updateSetting: (key, value) =>
+  syncSettings: () => {
+    const { trackId, settings } = get();
+    if (trackId) updateTrackSettings(trackId, settings);
+  },
+  updateSetting: (key, value) => {
     set((state) => {
-      const newState = { settings: { ...state.settings, [key]: value } };
+      const newSettings = { ...state.settings, [key]: value };
+      const newState = { settings: newSettings };
+
+      if (state.trackId) {
+        debouncedSyncSettings(state.trackId, newSettings);
+      }
+
       if (key === "resolution" && state.trackId) {
         state.terrainGeometry?.dispose();
         state.routeGeometry?.dispose();
@@ -207,7 +231,8 @@ export const useTopographerStore = create<TopographerState>((set, get) => ({
         };
       }
       return newState;
-    }),
+    });
+  },
   reset: () => {
     set((state) => {
       state.terrainGeometry?.dispose();

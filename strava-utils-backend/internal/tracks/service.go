@@ -87,6 +87,15 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		CreatedAt:  time.Now().UTC(),
 		Status:     StatusPending,
 		Labels:     []TextLabel{},
+		Settings: TopographerSettings{
+			Resolution:           128,
+			Exaggeration:         50,
+			VerticalExaggeration: 1.0,
+			RouteWidth:           20,
+			RouteHeight:          40,
+			BuildingsHeight:      20,
+			WaterHeight:          2,
+		},
 	}
 
 	track := &TrackData{
@@ -117,6 +126,20 @@ func (s *Service) UpdateTrackLabels(ctx context.Context, id string, labels []Tex
 	}
 
 	track.Metadata.Labels = labels
+	if err := s.storage.SaveTrack(ctx, track); err != nil {
+		return nil, err
+	}
+
+	return &track.Metadata, nil
+}
+
+func (s *Service) UpdateTrackSettings(ctx context.Context, id string, settings TopographerSettings) (*TrackMetadata, error) {
+	track, err := s.storage.GetTrack(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	track.Metadata.Settings = settings
 	if err := s.storage.SaveTrack(ctx, track); err != nil {
 		return nil, err
 	}

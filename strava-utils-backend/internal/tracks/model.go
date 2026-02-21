@@ -20,6 +20,16 @@ type Dimensions struct {
 	Height float64 `json:"height"`
 }
 
+type TopographerSettings struct {
+	Resolution           int     `json:"resolution"`
+	Exaggeration         float64 `json:"exaggeration"`
+	VerticalExaggeration float64 `json:"verticalExaggeration"`
+	RouteWidth           float64 `json:"routeWidth"`
+	RouteHeight          float64 `json:"routeHeight"`
+	BuildingsHeight      float64 `json:"buildingsHeight"`
+	WaterHeight          float64 `json:"waterHeight"`
+}
+
 type TextLabel struct {
 	ID            string     `json:"id"`
 	Text          string     `json:"text"`
@@ -42,6 +52,7 @@ type TrackMetadata struct {
 	Status      ProcessingStatus    `json:"status"`
 	ProgressPct int                 `json:"progressPct"`
 	Labels      []TextLabel         `json:"labels"`
+	Settings    TopographerSettings `json:"settings"`
 }
 
 type TrackData struct {

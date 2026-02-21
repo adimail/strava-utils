@@ -88,6 +88,23 @@ func (h *TracksHandler) UpdateLabels(c *gin.Context) {
 	utils.SendJSON(c, 200, meta)
 }
 
+func (h *TracksHandler) UpdateSettings(c *gin.Context) {
+	id := c.Param("id")
+	var req tracks.TopographerSettings
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.SendError(c, 400, "invalid settings format", err)
+		return
+	}
+
+	meta, err := h.service.UpdateTrackSettings(c.Request.Context(), id, req)
+	if err != nil {
+		utils.SendError(c, 500, "failed to update settings", err)
+		return
+	}
+
+	utils.SendJSON(c, 200, meta)
+}
+
 func (h *TracksHandler) GetTerrainChunk(c *gin.Context) {
 	id := c.Param("id")
 	index, err := strconv.Atoi(c.Param("index"))
