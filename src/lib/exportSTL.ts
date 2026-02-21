@@ -2,18 +2,14 @@ import * as THREE from "three";
 
 /**
  * Writes a binary STL from an array of BufferGeometries.
+ * Returns the DataView containing the STL binary data.
  *
  * Axis convention fix — Three.js (Y-up) → STL/Blender (Z-up):
  *   X  →  X
  *   Y  →  Z   (Three.js "up" becomes Blender "up")
  *   Z  →  -Y  (Three.js depth axis, negated)
- *
- * Swapping two axes preserves winding order, so normals stay correct.
  */
-export function exportToSTL(
-  geometries: THREE.BufferGeometry[],
-  filename: string = "terrain.stl",
-): void {
+export function generateSTL(geometries: THREE.BufferGeometry[]): ArrayBuffer {
   // Remap one vertex from Three.js space to STL/Blender space
   const toSTL = (x: number, y: number, z: number): THREE.Vector3 =>
     new THREE.Vector3(x, z, -y);
@@ -38,8 +34,6 @@ export function exportToSTL(
       }
     }
   }
-
-  if (triangles.length === 0) throw new Error("No triangles to export.");
 
   const buffer = new ArrayBuffer(80 + 4 + triangles.length * 50);
   const view = new DataView(buffer);
@@ -88,6 +82,18 @@ export function exportToSTL(
     off += 2;
   }
 
+  // Return the underlying ArrayBuffer — compatible with Blob, JSZip, and fetch
+  return buffer;
+}
+
+/**
+ * Triggers a browser download of a binary STL file.
+ */
+export function exportToSTL(
+  geometries: THREE.BufferGeometry[],
+  filename: string = "terrain.stl",
+): void {
+  const buffer = generateSTL(geometries);
   const blob = new Blob([buffer], { type: "application/octet-stream" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -127,16 +133,8 @@ export interface RouteExportParams {
 // ─── Print scaling ────────────────────────────────────────────────────────────
 
 /**
- * STL files are conventionally in millimetres.
- * This function computes a uniform scale factor so the largest XZ footprint
- * dimension of the terrain equals `targetMm` (default 150 mm = 15 cm), then
- * applies it in-place to every geometry's position buffer.
- *
- * @param geometries  Array of BufferGeometries to rescale (mutated in place).
- * @param dimWidth    Unscaled terrain width  (metadata.dimensions.width).
- * @param dimHeight   Unscaled terrain height (metadata.dimensions.height).
- * @param visualScale The visualScale already baked into the geometries.
- * @param targetMm    Desired longest base dimension in millimetres (default 150).
+ * Rescales geometries in-place so the largest XZ footprint dimension equals
+ * `targetMm` millimetres (default 150 mm). STL files are conventionally in mm.
  */
 export function rescaleGeometriesToPrintSize(
   geometries: THREE.BufferGeometry[],
@@ -145,8 +143,6 @@ export function rescaleGeometriesToPrintSize(
   visualScale: number,
   targetMm: number = 150,
 ): void {
-  // The terrain base spans (dimWidth * visualScale) × (dimHeight * visualScale)
-  // in Three.js units.  We want the larger of those two to map to targetMm.
   const largestThreeJsUnit = Math.max(dimWidth, dimHeight) * visualScale;
   const printScale = targetMm / largestThreeJsUnit;
 
@@ -170,8 +166,8 @@ export function rescaleGeometriesToPrintSize(
 // ─── Terrain solid ────────────────────────────────────────────────────────────
 
 /**
- * Rebuilds the full CLOSED terrain solid (top + flat bottom + 4 side walls)
- * using the exact same math as Terrain.tsx, so the export matches the viewport.
+ * Rebuilds the full closed terrain solid (top surface + flat bottom + 4 side
+ * walls) using the same math as Terrain.tsx so the export matches the viewport.
  */
 export function buildTerrainSolid(
   p: TerrainExportParams,
@@ -200,7 +196,7 @@ export function buildTerrainSolid(
   const verts: number[] = [];
   const indices: number[] = [];
 
-  // ── Top surface ─────────────────────────────────────────────────────────────
+  // ── Top surface ──────────────────────────────────────────────────────────────
   const TOP = 0;
   for (let row = 0; row < resolution; row++) {
     for (let col = 0; col < resolution; col++) {
@@ -222,7 +218,7 @@ export function buildTerrainSolid(
     }
   }
 
-  // ── Bottom face (flat, reversed winding = faces down) ───────────────────────
+  // ── Bottom face (flat, reversed winding = faces down) ────────────────────────
   const BOT = verts.length / 3;
   for (let row = 0; row < resolution; row++) {
     for (let col = 0; col < resolution; col++) {
@@ -239,7 +235,7 @@ export function buildTerrainSolid(
     }
   }
 
-  // ── Side walls: emit 2 verts (top, floor) per edge point ────────────────────
+  // ── Side walls ───────────────────────────────────────────────────────────────
   const addWall = (edgeTopIdxs: number[], reverse: boolean) => {
     const base = verts.length / 3;
     for (const ti of edgeTopIdxs) {
