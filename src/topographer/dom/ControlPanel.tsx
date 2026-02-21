@@ -5,115 +5,161 @@ import { TerrainSection } from "./TerrainSection";
 import { RouteSection } from "./RouteSection";
 import { ExportSTLButton } from "./ExportSTLButton";
 import { useTopographerStore } from "@/store/useTopographerStore";
-import { Slider } from "@/components/ui";
-import { Trash2 } from "lucide-react";
+import { Trash2, Settings2 } from "lucide-react";
+
+interface ControlSliderProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
+}
 
 export function TopographerControlPanel() {
   const { trackId, settings, metadata, updateSetting, reset } =
     useTopographerStore();
 
   return (
-    <div className="absolute left-6 top-20 w-96 bg-black/80 backdrop-blur-xl border border-white/10 rounded-2xl p-6 space-y-8 z-50 text-white max-h-[calc(100vh-120px)] overflow-y-auto">
-      {!trackId ? (
-        <>
-          <UploadSection />
-          <TrackListSection />
-        </>
-      ) : (
-        <div className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h2 className="text-sm font-bold truncate pr-4">
-              {metadata?.name}
-            </h2>
-            <button
-              onClick={reset}
-              className="text-red-400 hover:text-red-300 transition-colors"
-            >
-              <Trash2 size={18} />
-            </button>
-          </div>
+    <aside className="w-72 bg-muted border-r border-border flex flex-col flex-shrink-0 z-40 overflow-hidden">
+      <div className="h-6 bg-panel-header border-b border-border flex items-center px-2 gap-2 shrink-0">
+        <Settings2 size={12} className="text-text-secondary" />
+        <span className="font-bold text-[10px] uppercase tracking-wider text-text-secondary">
+          Properties
+        </span>
+      </div>
 
-          <div className="space-y-4 border-t border-white/5 pt-6">
-            <Slider
-              label="Base Thickness"
-              value={settings.exaggeration}
-              min={10}
-              max={500}
-              step={5}
-              onChange={(v) => updateSetting("exaggeration", v)}
-            />
-            <Slider
-              label="Vertical Scale"
-              value={settings.verticalExaggeration}
-              min={0.1}
-              max={5}
-              step={0.1}
-              onChange={(v) => updateSetting("verticalExaggeration", v)}
-            />
-            <Slider
-              label="Route Height"
-              value={settings.routeHeight}
-              min={1}
-              max={100}
-              step={1}
-              onChange={(v) => updateSetting("routeHeight", v)}
-            />
-            <Slider
-              label="Route Width"
-              value={settings.routeWidth}
-              min={1}
-              max={50}
-              step={1}
-              onChange={(v) => updateSetting("routeWidth", v)}
-            />
-            <Slider
-              label="Building Height"
-              value={settings.buildingsHeight}
-              min={0}
-              max={100}
-              step={1}
-              onChange={(v) => updateSetting("buildingsHeight", v)}
-            />
-            <Slider
-              label="Water Height"
-              value={settings.waterHeight}
-              min={0}
-              max={10}
-              step={0.5}
-              onChange={(v) => updateSetting("waterHeight", v)}
-            />
+      <div className="flex-1 overflow-y-auto p-3 space-y-4 custom-scrollbar">
+        {!trackId ? (
+          <>
+            <UploadSection />
+            <TrackListSection />
+          </>
+        ) : (
+          <div className="space-y-4">
+            <div className="bg-surface border border-border rounded overflow-hidden">
+              <div className="h-6 bg-panel-header px-2 flex items-center justify-between">
+                <span className="truncate font-bold text-text-primary pr-2">
+                  {metadata?.name}
+                </span>
+                <button
+                  onClick={reset}
+                  className="text-text-dim hover:text-error transition-colors"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
 
-            <div className="space-y-2">
-              <label className="text-[10px] uppercase text-white/40 font-bold">
-                Grid Resolution
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {[64, 128, 256, 512].map((res) => (
-                  <button
-                    key={res}
-                    onClick={() => updateSetting("resolution", res)}
-                    className={`py-2 text-[10px] font-mono rounded border transition-all ${
-                      settings.resolution === res
-                        ? "bg-brand text-black border-brand"
-                        : "bg-white/5 text-white/60 border-white/10"
-                    }`}
-                  >
-                    {res}
-                  </button>
-                ))}
+              <div className="p-3 space-y-3">
+                <ControlSlider
+                  label="Thickness"
+                  value={settings.exaggeration}
+                  min={10}
+                  max={500}
+                  onChange={(v: number) => updateSetting("exaggeration", v)}
+                />
+                <ControlSlider
+                  label="Vert Scale"
+                  value={settings.verticalExaggeration}
+                  min={0.1}
+                  max={5}
+                  step={0.1}
+                  onChange={(v: number) =>
+                    updateSetting("verticalExaggeration", v)
+                  }
+                />
+                <ControlSlider
+                  label="Route H"
+                  value={settings.routeHeight}
+                  min={1}
+                  max={100}
+                  onChange={(v: number) => updateSetting("routeHeight", v)}
+                />
+                <ControlSlider
+                  label="Route W"
+                  value={settings.routeWidth}
+                  min={1}
+                  max={50}
+                  onChange={(v: number) => updateSetting("routeWidth", v)}
+                />
+                <ControlSlider
+                  label="Building H"
+                  value={settings.buildingsHeight}
+                  min={0}
+                  max={100}
+                  onChange={(v: number) => updateSetting("buildingsHeight", v)}
+                />
+                <ControlSlider
+                  label="Water H"
+                  value={settings.waterHeight}
+                  min={0}
+                  max={10}
+                  step={0.5}
+                  onChange={(v: number) => updateSetting("waterHeight", v)}
+                />
+
+                <div className="pt-2">
+                  <div className="text-[10px] text-text-dim uppercase mb-1 font-bold">
+                    Grid Resolution
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[64, 128, 256, 512].map((res) => (
+                      <button
+                        key={res}
+                        onClick={() => updateSetting("resolution", res)}
+                        className={`h-6 text-[10px] rounded border transition-all ${
+                          settings.resolution === res
+                            ? "bg-brand text-black border-brand"
+                            : "bg-muted text-text-secondary border-border hover:bg-surface"
+                        }`}
+                      >
+                        {res}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <TerrainSection />
-          <RouteSection />
-          <MapSection />
+            <TerrainSection />
+            <RouteSection />
+            <MapSection />
 
-          <div className="pt-2 border-t border-white/5">
-            <ExportSTLButton />
+            <div className="pt-4">
+              <ExportSTLButton />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function ControlSlider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: ControlSliderProps) {
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between text-[10px] text-text-secondary px-0.5">
+        <span>{label}</span>
+        <span className="font-mono text-text-dim">{value}</span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          onChange(parseFloat(e.target.value))
+        }
+        className="w-full"
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLogo } from "@/components/logos";
 
-export const Route = createFileRoute("/(app)/about")({
+export const Route = createFileRoute("/(topographer)/about")({
     component: AboutPage,
 });
 

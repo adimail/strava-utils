@@ -1,49 +1,70 @@
 @import "tailwindcss";
 
 @theme {
-	--color-brand: #fde047;
-	--color-brand-dark: #ca8a04;
-	--color-brand-muted: rgba(253, 224, 71, 0.15);
+  --color-brand: #f5a623;
+  --color-brand-dark: #d48c00;
+  --color-brand-muted: rgba(245, 166, 35, 0.15);
 
-	--color-error: #a22121;
-	--color-error-bg: #fef2f2;
-	--color-success: #ca8a04;
+  --color-error: #e74c3c;
+  --color-success: #2ecc71;
 
-	--color-background: #0a0a0a;
-	--color-surface: #121212;
-	--color-muted: #1a1a1a;
-	--color-border: #262626;
+  --color-background: #1d1d1d;
+  --color-surface: #3d3d3d;
+  --color-panel-header: #4d4d4d;
+  --color-muted: #282828;
+  --color-border: #181818;
 
-	--color-text-primary: #ffffff;
-	--color-text-secondary: rgba(255, 255, 255, 0.5);
-	--color-text-dim: rgba(255, 255, 255, 0.2);
+  --color-text-primary: #eeeeee;
+  --color-text-secondary: #bcbcbc;
+  --color-text-dim: #808080;
 }
 
 body {
-	background-color: var(--color-background);
-	color: var(--color-text-primary);
-	font-family: "Figtree", sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+  font-family: "Inter", "Segoe UI", sans-serif;
+  font-size: 11px;
+  user-select: none;
 }
 
 * {
-	scrollbar-width: thin;
-	scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
 }
 
 ::-webkit-scrollbar {
-	width: 4px;
-	height: 4px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-	background: transparent;
+  background: #232323;
 }
 
 ::-webkit-scrollbar-thumb {
-	background: var(--color-border);
-	border-radius: 10px;
+  background: #3d3d3d;
+  border: 1px solid var(--color-border);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-	background: var(--color-text-dim);
+  background: #4d4d4d;
 }
+
+input[type="range"] {
+  appearance: none;
+  background: var(--color-muted);
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid var(--color-border);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 16px;
+  background: #666;
+  border: 1px solid #111;
+  border-radius: 2px;
+  cursor: ew-resize;
+}
+

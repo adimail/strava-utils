@@ -13,9 +13,9 @@ export function TopographerTerrain() {
     canvas.height = 1024;
     const ctx = canvas.getContext("2d")!;
     const gradient = ctx.createLinearGradient(0, 0, 0, 1024);
-    gradient.addColorStop(0.0, "#4a3a2e");
-    gradient.addColorStop(0.03, "#3d2b1f");
-    gradient.addColorStop(0.15, "#5c4d3d");
+    gradient.addColorStop(0.0, "#6b5444");
+    gradient.addColorStop(0.03, "#5c4d3d");
+    gradient.addColorStop(0.15, "#4a3a2e");
     gradient.addColorStop(0.4, "#3d342d");
     gradient.addColorStop(0.65, "#2d2824");
     gradient.addColorStop(0.85, "#1e1c1a");
@@ -193,17 +193,15 @@ export function TopographerTerrain() {
     geo.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(new THREE.BufferAttribute(indices, 1));
-
     geo.addGroup(0, bStart, 0);
     geo.addGroup(bStart, sStart - bStart, 1);
     geo.addGroup(sStart, iIdx - sStart, 2);
-
     geo.computeVertexNormals();
 
     const mats = [
       new THREE.MeshStandardMaterial({
-        color: 0x4a3a2e,
-        roughness: 0.85,
+        color: 0x7a5c45,
+        roughness: 0.8,
         metalness: 0.1,
       }),
       new THREE.MeshStandardMaterial({ color: 0x050505 }),

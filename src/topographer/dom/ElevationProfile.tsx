@@ -1,6 +1,6 @@
 import { useTopographerStore } from "@/store/useTopographerStore";
-import { useRef, useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useRef, useMemo } from "react";
+import { TrendingUp } from "lucide-react";
 
 export function ElevationProfile() {
   const {
@@ -12,11 +12,9 @@ export function ElevationProfile() {
     setHoveredPointIndex,
   } = useTopographerStore();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isCollapsed, setIsCollapsed] = useState(false);
 
   const chartData = useMemo(() => {
     if (!routePath || !elevationData || !metadata) return null;
-
     const { resolution } = settings;
     const { width, height } = metadata.dimensions;
     const minEle = metadata.stats.minEle;
@@ -34,53 +32,46 @@ export function ElevationProfile() {
 
     const w = 1000;
     const h = 100;
-    const padding = 10;
+    const padding = 12; // Internal SVG padding to prevent clipping
+    const usableH = h - padding * 2;
 
-    const pathData = points
-      .map((ele, i) => {
+    const path = points
+      .map((e, i) => {
         const x = (i / (points.length - 1)) * w;
-        const y = h - padding - ((ele - minEle) / range) * (h - padding * 2);
+        const y = h - padding - ((e - minEle) / range) * usableH;
         return `${i === 0 ? "M" : "L"} ${x} ${y}`;
       })
       .join(" ");
 
-    const areaData = `${pathData} L ${w} ${h - padding} L 0 ${h - padding} Z`;
-    return { pathData, areaData, w, h };
+    return {
+      path,
+      area: `${path} L ${w} ${h - padding} L 0 ${h - padding} Z`,
+      w,
+      h,
+    };
   }, [routePath, elevationData, metadata, settings.resolution]);
 
   if (!chartData) return null;
 
-  if (isCollapsed) {
-    return (
-      <button
-        onClick={() => setIsCollapsed(false)}
-        className="fixed bottom-6 right-6 w-12 h-12 bg-black/80 backdrop-blur-md border border-white/10 rounded-full flex items-center justify-center hover:bg-brand/20 transition-colors z-50 shadow-2xl"
-      >
-        <ChevronDown className="w-6 h-6 text-brand rotate-180" />
-      </button>
-    );
-  }
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!containerRef.current || !routePath) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const pct = Math.max(0, Math.min(1, x / rect.width));
-    const index = Math.floor(pct * (routePath.length - 1));
-    setHoveredPointIndex(index);
-  };
-
-  const highlightX =
-    hoveredPointIndex !== null
-      ? (hoveredPointIndex / (routePath.length - 1)) * chartData.w
-      : null;
-
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="h-32 bg-muted border-t border-border flex flex-col shrink-0">
+      <div className="h-6 bg-panel-header border-b border-border flex items-center px-2 gap-2">
+        <TrendingUp size={12} className="text-text-secondary" />
+        <span className="font-bold text-[10px] uppercase tracking-wider text-text-secondary">
+          Elevation Profile
+        </span>
+      </div>
       <div
         ref={containerRef}
-        className="relative h-24 w-80 md:w-[32rem] bg-black/80 backdrop-blur-xl border border-white/10 rounded-2xl p-2 cursor-crosshair overflow-hidden shadow-2xl"
-        onMouseMove={handleMouseMove}
+        className="flex-1 relative cursor-crosshair overflow-hidden"
+        onMouseMove={(e) => {
+          const rect = containerRef.current?.getBoundingClientRect();
+          if (rect && routePath) {
+            const x = e.clientX - rect.left;
+            const pct = Math.max(0, Math.min(1, x / rect.width));
+            setHoveredPointIndex(Math.floor(pct * (routePath.length - 1)));
+          }
+        }}
         onMouseLeave={() => setHoveredPointIndex(null)}
       >
         <svg
@@ -88,30 +79,27 @@ export function ElevationProfile() {
           className="w-full h-full overflow-visible"
           preserveAspectRatio="none"
         >
-          <path d={chartData.areaData} className="fill-brand/10" />
+          <path d={chartData.area} fill="rgba(245, 166, 35, 0.08)" />
           <path
-            d={chartData.pathData}
-            className="stroke-brand fill-none"
-            strokeWidth="2"
+            d={chartData.path}
+            fill="none"
+            stroke="var(--color-brand)"
+            strokeWidth="2.5"
             strokeLinejoin="round"
+            strokeLinecap="round"
           />
-          {highlightX !== null && (
+          {hoveredPointIndex !== null && (
             <line
-              x1={highlightX}
-              y1={0}
-              x2={highlightX}
+              x1={(hoveredPointIndex / (routePath!.length - 1)) * chartData.w}
+              y1="0"
+              x2={(hoveredPointIndex / (routePath!.length - 1)) * chartData.w}
               y2={chartData.h}
               stroke="rgba(255,255,255,0.3)"
               strokeWidth="1"
+              strokeDasharray="4 2"
             />
           )}
         </svg>
-        <button
-          onClick={() => setIsCollapsed(true)}
-          className="absolute top-2 right-2 text-white/20 hover:text-white"
-        >
-          <ChevronDown className="w-4 h-4" />
-        </button>
       </div>
     </div>
   );

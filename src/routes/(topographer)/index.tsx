@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui";
 import { Mountain } from "lucide-react";
 
-export const Route = createFileRoute("/(app)/")({
+export const Route = createFileRoute("/(topographer)/")({
   component: LandingPage,
 });
 

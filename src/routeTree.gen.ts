@@ -10,52 +10,46 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as topographerRouteRouteImport } from './routes/(topographer)/route'
-import { Route as appRouteRouteImport } from './routes/(app)/route'
-import { Route as appIndexRouteImport } from './routes/(app)/index'
+import { Route as topographerIndexRouteImport } from './routes/(topographer)/index'
 import { Route as topographerTopographerRouteImport } from './routes/(topographer)/topographer'
-import { Route as appAboutRouteImport } from './routes/(app)/about'
+import { Route as topographerAboutRouteImport } from './routes/(topographer)/about'
 
 const topographerRouteRoute = topographerRouteRouteImport.update({
   id: '/(topographer)',
   getParentRoute: () => rootRouteImport,
 } as any)
-const appRouteRoute = appRouteRouteImport.update({
-  id: '/(app)',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const appIndexRoute = appIndexRouteImport.update({
+const topographerIndexRoute = topographerIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => appRouteRoute,
+  getParentRoute: () => topographerRouteRoute,
 } as any)
 const topographerTopographerRoute = topographerTopographerRouteImport.update({
   id: '/topographer',
   path: '/topographer',
   getParentRoute: () => topographerRouteRoute,
 } as any)
-const appAboutRoute = appAboutRouteImport.update({
+const topographerAboutRoute = topographerAboutRouteImport.update({
   id: '/about',
   path: '/about',
-  getParentRoute: () => appRouteRoute,
+  getParentRoute: () => topographerRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/about': typeof appAboutRoute
+  '/about': typeof topographerAboutRoute
   '/topographer': typeof topographerTopographerRoute
-  '/': typeof appIndexRoute
+  '/': typeof topographerIndexRoute
 }
 export interface FileRoutesByTo {
-  '/about': typeof appAboutRoute
+  '/about': typeof topographerAboutRoute
   '/topographer': typeof topographerTopographerRoute
-  '/': typeof appIndexRoute
+  '/': typeof topographerIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/(app)': typeof appRouteRouteWithChildren
   '/(topographer)': typeof topographerRouteRouteWithChildren
-  '/(app)/about': typeof appAboutRoute
+  '/(topographer)/about': typeof topographerAboutRoute
   '/(topographer)/topographer': typeof topographerTopographerRoute
-  '/(app)/': typeof appIndexRoute
+  '/(topographer)/': typeof topographerIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -64,15 +58,13 @@ export interface FileRouteTypes {
   to: '/about' | '/topographer' | '/'
   id:
     | '__root__'
-    | '/(app)'
     | '/(topographer)'
-    | '/(app)/about'
+    | '/(topographer)/about'
     | '/(topographer)/topographer'
-    | '/(app)/'
+    | '/(topographer)/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  appRouteRoute: typeof appRouteRouteWithChildren
   topographerRouteRoute: typeof topographerRouteRouteWithChildren
 }
 
@@ -85,19 +77,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof topographerRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/(app)': {
-      id: '/(app)'
-      path: ''
-      fullPath: ''
-      preLoaderRoute: typeof appRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/(app)/': {
-      id: '/(app)/'
+    '/(topographer)/': {
+      id: '/(topographer)/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof appIndexRouteImport
-      parentRoute: typeof appRouteRoute
+      preLoaderRoute: typeof topographerIndexRouteImport
+      parentRoute: typeof topographerRouteRoute
     }
     '/(topographer)/topographer': {
       id: '/(topographer)/topographer'
@@ -106,43 +91,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof topographerTopographerRouteImport
       parentRoute: typeof topographerRouteRoute
     }
-    '/(app)/about': {
-      id: '/(app)/about'
+    '/(topographer)/about': {
+      id: '/(topographer)/about'
       path: '/about'
       fullPath: '/about'
-      preLoaderRoute: typeof appAboutRouteImport
-      parentRoute: typeof appRouteRoute
+      preLoaderRoute: typeof topographerAboutRouteImport
+      parentRoute: typeof topographerRouteRoute
     }
   }
 }
 
-interface appRouteRouteChildren {
-  appAboutRoute: typeof appAboutRoute
-  appIndexRoute: typeof appIndexRoute
-}
-
-const appRouteRouteChildren: appRouteRouteChildren = {
-  appAboutRoute: appAboutRoute,
-  appIndexRoute: appIndexRoute,
-}
-
-const appRouteRouteWithChildren = appRouteRoute._addFileChildren(
-  appRouteRouteChildren,
-)
-
 interface topographerRouteRouteChildren {
+  topographerAboutRoute: typeof topographerAboutRoute
   topographerTopographerRoute: typeof topographerTopographerRoute
+  topographerIndexRoute: typeof topographerIndexRoute
 }
 
 const topographerRouteRouteChildren: topographerRouteRouteChildren = {
+  topographerAboutRoute: topographerAboutRoute,
   topographerTopographerRoute: topographerTopographerRoute,
+  topographerIndexRoute: topographerIndexRoute,
 }
 
 const topographerRouteRouteWithChildren =
   topographerRouteRoute._addFileChildren(topographerRouteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  appRouteRoute: appRouteRouteWithChildren,
   topographerRouteRoute: topographerRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
