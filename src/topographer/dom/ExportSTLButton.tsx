@@ -44,11 +44,9 @@ export function ExportSTLButton() {
     setIsExporting(true);
     const toastId = toast.loading("Building 3D Model Archive...");
 
-    // Allow UI to update before heavy computation
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 100));
 
     try {
-      // 1. Generate base geometries
       const terrainGeo = buildTerrainSolid({
         elevationData,
         dimWidth: metadata.dimensions.width,
@@ -77,13 +75,11 @@ export function ExportSTLButton() {
         });
       }
 
-      // Clone map feature geometries so we can mutate them safely
       const featureGeos: Record<string, THREE.BufferGeometry> = {};
       Object.entries(mapGeometries).forEach(([k, v]) => {
         featureGeos[k] = v.clone();
       });
 
-      // 2. Rescale everything uniformly to print size
       const allGeos = [terrainGeo, ...Object.values(featureGeos)];
       if (routeGeo) allGeos.push(routeGeo);
 
@@ -95,26 +91,21 @@ export function ExportSTLButton() {
         PRINT_TARGET_MM,
       );
 
-      // 3. Build ZIP archive
       const zip = new JSZip();
       const trackName = metadata.name?.replace(/[^a-z0-9]/gi, "_") ?? "terrain";
 
-      // A. route.stl
       if (routeGeo) {
         const routeStl = generateSTL([routeGeo]);
         zip.file("route.stl", routeStl);
       }
 
-      // B. terrain.stl (terrain + buildings + water)
       const terrainOnlyGeos = [terrainGeo, ...Object.values(featureGeos)];
       const terrainStl = generateSTL(terrainOnlyGeos);
       zip.file("terrain.stl", terrainStl);
 
-      // C. combined.stl (everything merged)
       const combinedStl = generateSTL(allGeos);
       zip.file("combined.stl", combinedStl);
 
-      // D. model.obj (named objects for Blender etc.)
       const objMap: Record<string, THREE.BufferGeometry> = {
         Terrain: terrainGeo,
         ...featureGeos,
@@ -124,7 +115,6 @@ export function ExportSTLButton() {
       const objString = generateOBJ(objMap);
       zip.file("model.obj", objString);
 
-      // 4. Generate and trigger download
       const content = await zip.generateAsync({ type: "blob" });
       const url = URL.createObjectURL(content);
       const a = document.createElement("a");
@@ -133,9 +123,7 @@ export function ExportSTLButton() {
       a.click();
       URL.revokeObjectURL(url);
 
-      // Cleanup GPU-side geometry
       allGeos.forEach((g) => g.dispose());
-
       toast.success("Export complete!", { id: toastId });
     } catch (e) {
       console.error(e);
@@ -149,11 +137,6 @@ export function ExportSTLButton() {
     <button
       onClick={handleExport}
       disabled={isExporting}
-      title={
-        isReady
-          ? "Download ZIP containing STL and OBJ files (15 cm scale)"
-          : "Waiting for terrain..."
-      }
       className={`
         group flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl
         border text-xs font-bold uppercase tracking-widest transition-all duration-200
