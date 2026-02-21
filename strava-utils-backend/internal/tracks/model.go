@@ -9,6 +9,7 @@ import (
 type ProcessingStatus string
 
 const (
+	StatusPending    ProcessingStatus = "pending"
 	StatusProcessing ProcessingStatus = "processing"
 	StatusReady      ProcessingStatus = "ready"
 	StatusError      ProcessingStatus = "error"
@@ -20,14 +21,15 @@ type Dimensions struct {
 }
 
 type TrackMetadata struct {
-	TrackID    string              `json:"trackId"`
-	Name       string              `json:"name"`
-	Stats      geometry.TrackStats `json:"stats"`
-	BBox       geometry.BBox       `json:"bbox"`
-	Dimensions Dimensions          `json:"dimensions"`
-	PointCount int                 `json:"pointCount"`
-	CreatedAt  time.Time           `json:"createdAt"`
-	Status     ProcessingStatus    `json:"status"` // New field
+	TrackID     string              `json:"trackId"`
+	Name        string              `json:"name"`
+	Stats       geometry.TrackStats `json:"stats"`
+	BBox        geometry.BBox       `json:"bbox"`
+	Dimensions  Dimensions          `json:"dimensions"`
+	PointCount  int                 `json:"pointCount"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	Status      ProcessingStatus    `json:"status"`
+	ProgressPct int                 `json:"progressPct"`
 }
 
 type TrackData struct {
@@ -72,4 +74,11 @@ type TrackListItem struct {
 	TrackID    string    `json:"trackId"`
 	Name       string    `json:"name"`
 	UploadedAt time.Time `json:"uploadedAt"`
+}
+
+type ProcessingTask struct {
+	TrackID   string           `json:"trackId"`
+	Status    ProcessingStatus `json:"status"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+	Error     string           `json:"error,omitempty"`
 }

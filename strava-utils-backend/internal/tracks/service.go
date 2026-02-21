@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"sync"
 	"time"
 
 	"github.com/adimail/strava-utils-backend/internal/clients"
@@ -84,7 +85,7 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		Dimensions: Dimensions{Width: widthMeters, Height: heightMeters},
 		PointCount: len(points),
 		CreatedAt:  time.Now().UTC(),
-		Status:     StatusProcessing,
+		Status:     StatusPending,
 	}
 
 	track := &TrackData{
@@ -97,28 +98,43 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		return nil, err
 	}
 
-	go func() {
-		bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-		defer cancel()
-
-		slog.Info("Starting background grid processing", "trackId", id)
-
-		_, err := s.GetFullTerrainGrid(bgCtx, id, 128)
-
-		updatedTrack, getErr := s.storage.GetTrack(bgCtx, id)
-		if getErr == nil {
-			if err != nil {
-				slog.Error("Background processing failed", "trackId", id, "error", err)
-				updatedTrack.Metadata.Status = StatusError
-			} else {
-				slog.Info("Background processing complete", "trackId", id)
-				updatedTrack.Metadata.Status = StatusReady
-			}
-			s.storage.SaveTrack(bgCtx, updatedTrack)
-		}
-	}()
+	if err := s.storage.EnqueueTask(ctx, id); err != nil {
+		slog.Error("failed to enqueue task", "trackId", id, "err", err)
+	}
 
 	return &meta, nil
+}
+
+func (s *Service) RunTask(ctx context.Context, trackID string) error {
+	task, err := s.storage.GetTask(ctx, trackID)
+	if err != nil {
+		return err
+	}
+
+	task.Status = StatusProcessing
+	task.UpdatedAt = time.Now().UTC()
+	s.storage.UpdateTask(ctx, *task)
+
+	_, err = s.GetFullTerrainGrid(ctx, trackID, 128)
+
+	track, getErr := s.storage.GetTrack(ctx, trackID)
+	if getErr != nil {
+		return getErr
+	}
+
+	if err != nil {
+		track.Metadata.Status = StatusError
+		task.Status = StatusError
+		task.Error = err.Error()
+	} else {
+		track.Metadata.Status = StatusReady
+		track.Metadata.ProgressPct = 100
+		task.Status = StatusReady
+	}
+
+	task.UpdatedAt = time.Now().UTC()
+	s.storage.UpdateTask(ctx, *task)
+	return s.storage.SaveTrack(ctx, track)
 }
 
 func (s *Service) ListTracks(ctx context.Context) (*TrackListResponse, error) {
@@ -126,7 +142,19 @@ func (s *Service) ListTracks(ctx context.Context) (*TrackListResponse, error) {
 }
 
 func (s *Service) GetTrack(ctx context.Context, id string) (*TrackData, error) {
-	return s.storage.GetTrack(ctx, id)
+	track, err := s.storage.GetTrack(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if track.Metadata.Status == StatusProcessing || track.Metadata.Status == StatusPending {
+		task, err := s.storage.GetTask(ctx, id)
+		if err == nil {
+			track.Metadata.Status = task.Status
+		}
+	}
+
+	return track, nil
 }
 
 func (s *Service) DeleteTrack(ctx context.Context, id string) error {
@@ -190,6 +218,9 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 	g, gCtx := errgroup.WithContext(ctx)
 	g.SetLimit(5)
 
+	var completed int
+	var mu sync.Mutex
+
 	for b := 0; b < numBatches; b++ {
 		start := b * batchSize
 		end := start + batchSize
@@ -204,6 +235,16 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 				return err
 			}
 			copy(elevations[bStart:], batchElevs)
+
+			mu.Lock()
+			completed += (bEnd - bStart)
+			pct := int((float64(completed) / float64(totalPoints)) * 99)
+			if pct > track.Metadata.ProgressPct {
+				track.Metadata.ProgressPct = pct
+				s.storage.SaveTrack(ctx, track)
+			}
+			mu.Unlock()
+
 			return nil
 		})
 	}

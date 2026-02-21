@@ -105,11 +105,9 @@ export function TopographerControlPanel() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-white/5 space-y-2">
-            <TerrainSection />
-            <RouteSection />
-            <MapSection />
-          </div>
+          <TerrainSection />
+          <RouteSection />
+          <MapSection />
 
           <div className="pt-2 border-t border-white/5">
             <ExportSTLButton />

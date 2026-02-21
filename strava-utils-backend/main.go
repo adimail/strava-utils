@@ -15,19 +15,18 @@ import (
 )
 
 func main() {
-	// Initialize Structured Logger
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
-	// Initialize Clients
 	redisClient := clients.NewRedisClient()
 	elevationClient := clients.NewElevationClient()
 
-	// Initialize Service Layer
 	storage := tracks.NewStorage(redisClient)
 	service := tracks.NewService(storage, elevationClient)
 
-	// Initialize API Layer
+	workerPool := tracks.NewWorkerPool(service, storage)
+	workerPool.Start(2)
+
 	handler := api.NewTracksHandler(service)
 	router := api.SetupRouter(handler)
 
@@ -41,7 +40,6 @@ func main() {
 		Handler: router,
 	}
 
-	// Start Server
 	go func() {
 		slog.Info("Server starting", "port", port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -50,13 +48,14 @@ func main() {
 		}
 	}()
 
-	// Graceful Shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 	slog.Info("Shutting down server...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	workerPool.Stop()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		slog.Error("Server forced to shutdown", "error", err)

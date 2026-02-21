@@ -78,6 +78,8 @@ func (s *Storage) ListTracks(ctx context.Context) (*TrackListResponse, error) {
 }
 
 func (s *Storage) DeleteTrack(ctx context.Context, id string) error {
+	s.redis.Del(ctx, "task:"+id)
+	s.redis.LRem(ctx, "task_queue", 0, id)
 	return s.redis.Del(ctx, "track:"+id).Err()
 }
 
@@ -115,4 +117,34 @@ func (s *Storage) GetJSON(ctx context.Context, key string, target interface{}) e
 		return err
 	}
 	return json.Unmarshal(bytes, target)
+}
+
+func (s *Storage) EnqueueTask(ctx context.Context, trackID string) error {
+	task := ProcessingTask{
+		TrackID:   trackID,
+		Status:    StatusPending,
+		UpdatedAt: time.Now().UTC(),
+	}
+	data, _ := json.Marshal(task)
+	s.redis.Set(ctx, "task:"+trackID, data, s.ttl)
+	return s.redis.LPush(ctx, "task_queue", trackID).Err()
+}
+
+func (s *Storage) DequeueTask(ctx context.Context) (string, error) {
+	return s.redis.RPop(ctx, "task_queue").Result()
+}
+
+func (s *Storage) UpdateTask(ctx context.Context, task ProcessingTask) error {
+	data, _ := json.Marshal(task)
+	return s.redis.Set(ctx, "task:"+task.TrackID, data, s.ttl).Err()
+}
+
+func (s *Storage) GetTask(ctx context.Context, trackID string) (*ProcessingTask, error) {
+	data, err := s.redis.Get(ctx, "task:"+trackID).Bytes()
+	if err != nil {
+		return nil, err
+	}
+	var task ProcessingTask
+	json.Unmarshal(data, &task)
+	return &task, nil
 }
