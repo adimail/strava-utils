@@ -98,7 +98,7 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 	}
 
 	go func() {
-		bgCtx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
 
 		slog.Info("Starting background grid processing", "trackId", id)
@@ -183,12 +183,12 @@ func (s *Service) computeElevationGrid(ctx context.Context, track *TrackData, re
 		locations[i] = [2]float64{lat, lon}
 	}
 
-	batchSize := 100
+	batchSize := 1000
 	numBatches := (totalPoints + batchSize - 1) / batchSize
 	elevations := make([]float64, totalPoints)
 
 	g, gCtx := errgroup.WithContext(ctx)
-	g.SetLimit(10)
+	g.SetLimit(5)
 
 	for b := 0; b < numBatches; b++ {
 		start := b * batchSize

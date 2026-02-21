@@ -31,7 +31,7 @@ func NewElevationClient() *ElevationClient {
 		BaseURL: url,
 		Dataset: dataset,
 		HTTP: &http.Client{
-			Timeout: 30 * time.Second,
+			Timeout: 60 * time.Second,
 			Transport: &http.Transport{
 				MaxIdleConns:        100,
 				MaxIdleConnsPerHost: 100,
@@ -82,9 +82,7 @@ func (c *ElevationClient) GetElevations(ctx context.Context, points [][2]float64
 			return elevs, nil
 		}
 
-		// Don't retry on client errors (4xx) except maybe 429
 		if errStr := err.Error(); len(errStr) >= 9 && errStr[:9] == "api error" {
-			// If it's a 400/404/etc, failing 3 times won't help. Return immediately.
 			return nil, err
 		}
 
@@ -143,7 +141,6 @@ func (c *ElevationClient) doGetElevations(ctx context.Context, points [][2]float
 	}
 
 	if len(res.Results) != len(points) {
-		// If mismatch, try to handle gracefully or error
 		return nil, fmt.Errorf("mismatch: requested %d, got %d", len(points), len(res.Results))
 	}
 
@@ -152,7 +149,7 @@ func (c *ElevationClient) doGetElevations(ctx context.Context, points [][2]float
 		if r.Elevation != nil {
 			elevs[i] = *r.Elevation
 		} else {
-			elevs[i] = 0 // Default to sea level if null
+			elevs[i] = 0
 		}
 	}
 	return elevs, nil
