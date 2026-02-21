@@ -1,7 +1,7 @@
 import { useTopographerStore } from "@/store/useTopographerStore";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useEffect } from "react";
 import * as THREE from "three";
-import { ANIMATION_CONFIG, ROUTE_STYLE } from "@/lib/constants";
+import { ROUTE_STYLE } from "@/lib/constants";
 
 export function TopographerRoute() {
   const {
@@ -14,39 +14,17 @@ export function TopographerRoute() {
     setLoadingPhase,
     visualScale,
   } = useTopographerStore();
-  const [drawProgress, setDrawProgress] = useState(0);
-  const animationFinishedRef = useRef(false);
 
   useEffect(() => {
-    animationFinishedRef.current = false;
-    setDrawProgress(0);
-  }, [trackId]);
-
-  useEffect(() => {
-    if (
-      loadingPhase === "ROUTE" &&
-      routePath &&
-      !animationFinishedRef.current
-    ) {
-      let start: number | null = null;
-      const duration = ANIMATION_CONFIG.routeDuration;
-      const animate = (time: number) => {
-        if (!start) start = time;
-        const progress = Math.min((time - start) / duration, 1);
-        setDrawProgress(progress);
-        if (progress < 1) requestAnimationFrame(animate);
-        else {
-          animationFinishedRef.current = true;
-          setLoadingPhase("MAP");
-        }
-      };
-      requestAnimationFrame(animate);
+    if (loadingPhase === "ROUTE" && routePath) {
+      setLoadingPhase("MAP");
     }
   }, [loadingPhase, routePath, setLoadingPhase, trackId]);
 
   const geometry = useMemo(() => {
     if (!routePath || !elevationData || !metadata || loadingPhase === "TERRAIN")
       return null;
+
     const { width, height } = metadata.dimensions;
     const {
       resolution,
@@ -56,15 +34,8 @@ export function TopographerRoute() {
       exaggeration,
     } = settings;
     const minElevation = metadata.stats.minEle;
-    const currentLimit = Math.max(
-      2,
-      Math.floor(routePath.length * drawProgress),
-    );
-    const activePath = animationFinishedRef.current
-      ? routePath
-      : routePath.slice(0, currentLimit);
 
-    const points3D = activePath.map((p) => {
+    const points3D = routePath.map((p) => {
       const gridX = ((p.x + width / 2) / width) * (resolution - 1);
       const gridY = ((height / 2 - p.y) / height) * (resolution - 1);
       const x0 = Math.floor(gridX),
@@ -160,15 +131,7 @@ export function TopographerRoute() {
     geo.setIndex(indices);
     geo.computeVertexNormals();
     return geo;
-  }, [
-    routePath,
-    elevationData,
-    metadata,
-    settings,
-    loadingPhase,
-    drawProgress,
-    visualScale,
-  ]);
+  }, [routePath, elevationData, metadata, settings, loadingPhase, visualScale]);
 
   if (!geometry) return null;
   return (
