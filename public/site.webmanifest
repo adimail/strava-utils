@@ -1,6 +1,6 @@
 {
-  "name": "StravaMap3D",
-  "short_name": "Template",
+  "name": "MyWebSite",
+  "short_name": "MySite",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",

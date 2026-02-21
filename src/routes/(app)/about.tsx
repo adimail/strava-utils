@@ -14,7 +14,7 @@ function AboutPage() {
                         <AppLogo className="w-12 h-12" />
                     </div>
                     <div>
-                        <h1 className="text-4xl font-bold tracking-tight text-white">About TerrainGen</h1>
+                        <h1 className="text-4xl font-bold tracking-tight text-white">About Topographer</h1>
                         <p className="text-brand font-mono text-sm mt-1">v0.1.0-alpha</p>
                     </div>
                 </div>
@@ -22,7 +22,7 @@ function AboutPage() {
 
             <div className="prose prose-invert prose-p:text-text-secondary prose-headings:text-white max-w-none">
                 <p className="text-lg leading-relaxed">
-                    TerrainGen is a specialized geospatial visualization tool designed to bridge the gap between
+                    Topographer is a specialized geospatial visualization tool designed to bridge the gap between
                     GPS data (GPX) and 3D terrain modeling.
                 </p>
 

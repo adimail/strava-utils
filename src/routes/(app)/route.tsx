@@ -14,7 +14,7 @@ function AppLayout() {
           <Link to="/" className="flex items-center gap-2 group">
             <AppLogo className="h-6 w-6" />
             <span className="font-bold tracking-tight text-white">
-              Terrain<span className="text-brand">Gen</span>
+              <span className="text-brand">Topographer</span>
             </span>
           </Link>
         </div>
@@ -32,7 +32,7 @@ function AppLayout() {
         </nav>
 
         <div className="p-4 border-t border-white/10 text-[10px] text-white/20 font-mono text-center">
-          TERRAINGEN v0.2.0-ALPHA
+          Topographer v0.2.0-ALPHA
         </div>
       </aside>
 

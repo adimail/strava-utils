@@ -28,7 +28,7 @@ export function generateSTL(geometries: THREE.BufferGeometry[]): ArrayBuffer {
   const buffer = new ArrayBuffer(80 + 4 + triangles.length * 50);
   const view = new DataView(buffer);
 
-  const header = "TerrainGen STL Export";
+  const header = "Topographer STL Export";
   for (let i = 0; i < 80; i++) {
     view.setUint8(i, i < header.length ? header.charCodeAt(i) : 0);
   }

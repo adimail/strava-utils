@@ -3,7 +3,7 @@ import * as THREE from "three";
 export function generateOBJ(
   objects: Record<string, THREE.BufferGeometry>,
 ): string {
-  let output = "# TerrainGen Export\n";
+  let output = "# Topographer Export\n";
   let vertexOffset = 1;
 
   const toOBJ = (x: number, y: number, z: number) => ({
