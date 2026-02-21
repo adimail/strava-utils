@@ -3,11 +3,12 @@ import { TrackListSection } from "./TrackListSection";
 import { MapSection } from "./MapSection";
 import { TerrainSection } from "./TerrainSection";
 import { RouteSection } from "./RouteSection";
+import { LabelSection } from "./LabelSection";
 import { ExportSTLButton } from "./ExportSTLButton";
 import { useTopographerStore } from "@/store/useTopographerStore";
 import { Trash2, Settings2 } from "lucide-react";
 
-interface ControlSliderProps {
+export interface ControlSliderProps {
   label: string;
   value: number;
   min: number;
@@ -124,6 +125,7 @@ export function TopographerControlPanel() {
             <TerrainSection />
             <RouteSection />
             <MapSection />
+            <LabelSection />
 
             <div className="pt-4">
               <ExportSTLButton />
@@ -135,7 +137,7 @@ export function TopographerControlPanel() {
   );
 }
 
-function ControlSlider({
+export function ControlSlider({
   label,
   value,
   min,

@@ -218,6 +218,7 @@ export function TopographerTerrain() {
   return (
     <mesh
       ref={meshRef}
+      name="terrain-mesh"
       geometry={geometry}
       material={materials}
       receiveShadow

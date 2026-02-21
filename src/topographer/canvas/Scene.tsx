@@ -10,6 +10,8 @@ import { TopographerRoute } from "./Route";
 import { TopographerMap } from "./Map";
 import { RouteMarker } from "./RouteMarker";
 import { TerrainSkeleton } from "./TerrainSkeleton";
+import { Labels } from "./Labels";
+import { LabelPlacement } from "./LabelPlacement";
 
 export function TopographerScene() {
   return (
@@ -45,6 +47,8 @@ export function TopographerScene() {
       <TopographerMap />
       <TopographerRoute />
       <RouteMarker />
+      <Labels />
+      <LabelPlacement />
 
       <OrbitControls
         makeDefault

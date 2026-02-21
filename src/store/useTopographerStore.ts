@@ -10,6 +10,17 @@ export type LoadingPhase =
   | "MAP"
   | "COMPLETE";
 
+export interface TextLabel {
+  id: string;
+  text: string;
+  position: [number, number, number];
+  rotation: [number, number, number, number];
+  size: number;
+  height: number;
+  localRotation: number;
+  sink: number; // New property to ensure ground contact
+}
+
 interface TopographerSettings {
   resolution: number;
   exaggeration: number;
@@ -33,6 +44,10 @@ interface TopographerState {
   settings: TopographerSettings;
   hoveredPointIndex: number | null;
   isDrawerOpen: boolean;
+  labels: TextLabel[];
+  activeLabelId: string | null;
+  placingLabelText: string | null;
+  labelGeometries: Record<string, THREE.BufferGeometry>;
   setTrackMetadata: (metadata: TrackMetadata) => void;
   setLoadingPhase: (phase: LoadingPhase) => void;
   initializeElevationData: (size: number, defaultValue: number) => void;
@@ -47,6 +62,12 @@ interface TopographerState {
     key: K,
     value: TopographerSettings[K],
   ) => void;
+  addLabel: (label: TextLabel) => void;
+  updateLabel: (id: string, updates: Partial<TextLabel>) => void;
+  removeLabel: (id: string) => void;
+  setPlacingLabelText: (text: string | null) => void;
+  setActiveLabelId: (id: string | null) => void;
+  setLabelGeometry: (id: string, geo: THREE.BufferGeometry) => void;
   reset: () => void;
 }
 
@@ -62,6 +83,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
   mapGeometries: {},
   hoveredPointIndex: null,
   isDrawerOpen: false,
+  labels: [],
+  activeLabelId: null,
+  placingLabelText: null,
+  labelGeometries: {},
   settings: {
     resolution: 128,
     exaggeration: 50,
@@ -90,6 +115,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       routeGeometry: null,
       loadingPhase: metadata.status === "ready" ? "TERRAIN" : "PROCESSING",
       hoveredPointIndex: null,
+      labels: [],
+      activeLabelId: null,
+      placingLabelText: null,
+      labelGeometries: {},
     });
   },
   setLoadingPhase: (loadingPhase) => set({ loadingPhase }),
@@ -113,6 +142,30 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     })),
   setHoveredPointIndex: (hoveredPointIndex) => set({ hoveredPointIndex }),
   setDrawerOpen: (isDrawerOpen) => set({ isDrawerOpen }),
+  addLabel: (label) => set((state) => ({ labels: [...state.labels, label] })),
+  updateLabel: (id, updates) =>
+    set((state) => ({
+      labels: state.labels.map((l) => (l.id === id ? { ...l, ...updates } : l)),
+    })),
+  removeLabel: (id) =>
+    set((state) => {
+      const newGeos = { ...state.labelGeometries };
+      if (newGeos[id]) {
+        newGeos[id].dispose();
+        delete newGeos[id];
+      }
+      return {
+        labels: state.labels.filter((l) => l.id !== id),
+        labelGeometries: newGeos,
+        activeLabelId: state.activeLabelId === id ? null : state.activeLabelId,
+      };
+    }),
+  setPlacingLabelText: (text) => set({ placingLabelText: text }),
+  setActiveLabelId: (id) => set({ activeLabelId: id }),
+  setLabelGeometry: (id, geo) =>
+    set((state) => ({
+      labelGeometries: { ...state.labelGeometries, [id]: geo },
+    })),
   updateSetting: (key, value) =>
     set((state) => {
       const newState = { settings: { ...state.settings, [key]: value } };
@@ -120,6 +173,7 @@ export const useTopographerStore = create<TopographerState>((set) => ({
         state.terrainGeometry?.dispose();
         state.routeGeometry?.dispose();
         Object.values(state.mapGeometries).forEach((g) => g.dispose());
+        Object.values(state.labelGeometries).forEach((g) => g.dispose());
 
         return {
           ...newState,
@@ -130,6 +184,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
           mapGeometries: {},
           routePath: null,
           hoveredPointIndex: null,
+          labels: [],
+          activeLabelId: null,
+          placingLabelText: null,
+          labelGeometries: {},
         };
       }
       return newState;
@@ -139,6 +197,7 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       state.terrainGeometry?.dispose();
       state.routeGeometry?.dispose();
       Object.values(state.mapGeometries).forEach((g) => g.dispose());
+      Object.values(state.labelGeometries).forEach((g) => g.dispose());
       return {
         trackId: null,
         metadata: null,
@@ -151,6 +210,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
         mapGeometries: {},
         hoveredPointIndex: null,
         isDrawerOpen: false,
+        labels: [],
+        activeLabelId: null,
+        placingLabelText: null,
+        labelGeometries: {},
       };
     });
   },
