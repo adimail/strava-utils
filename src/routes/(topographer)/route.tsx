@@ -12,7 +12,7 @@ function TopographerLayout() {
           to="/"
           className="px-3 h-5 flex items-center text-text-secondary hover:bg-white/10 hover:text-white rounded transition"
         >
-          Route
+          Home
         </Link>
         <Link
           to="/topographer"

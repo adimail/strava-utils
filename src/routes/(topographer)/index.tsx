@@ -8,7 +8,7 @@ export const Route = createFileRoute("/(topographer)/")({
 
 function LandingPage() {
   return (
-    <div className="min-h-full flex flex-col items-center justify-center p-6 text-center">
+    <div className="min-h-full mx-auto flex flex-col items-center justify-center p-6 text-center">
       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-[10px] font-bold tracking-[0.2em] text-brand uppercase mb-8">
         Geospatial 3D Engine
       </div>
@@ -31,4 +31,3 @@ function LandingPage() {
     </div>
   );
 }
-
