@@ -2,11 +2,22 @@ import * as THREE from "three";
 
 /**
  * Writes a binary STL from an array of BufferGeometries.
+ *
+ * Axis convention fix — Three.js (Y-up) → STL/Blender (Z-up):
+ *   X  →  X
+ *   Y  →  Z   (Three.js "up" becomes Blender "up")
+ *   Z  →  -Y  (Three.js depth axis, negated)
+ *
+ * Swapping two axes preserves winding order, so normals stay correct.
  */
 export function exportToSTL(
   geometries: THREE.BufferGeometry[],
   filename: string = "terrain.stl",
 ): void {
+  // Remap one vertex from Three.js space to STL/Blender space
+  const toSTL = (x: number, y: number, z: number): THREE.Vector3 =>
+    new THREE.Vector3(x, z, -y);
+
   const triangles: Array<[THREE.Vector3, THREE.Vector3, THREE.Vector3]> = [];
 
   for (const geo of geometries) {
@@ -14,7 +25,7 @@ export function exportToSTL(
     if (!posAttr) continue;
 
     const v = (i: number) =>
-      new THREE.Vector3(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i));
+      toSTL(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i));
 
     if (geo.index) {
       const idx = geo.index.array;
@@ -90,8 +101,8 @@ export function exportToSTL(
 
 export interface TerrainExportParams {
   elevationData: Float32Array;
-  dimWidth: number; // metadata.dimensions.width  (unscaled)
-  dimHeight: number; // metadata.dimensions.height (unscaled)
+  dimWidth: number;
+  dimHeight: number;
   resolution: number;
   exaggeration: number;
   verticalExaggeration: number;
@@ -111,6 +122,49 @@ export interface RouteExportParams {
   routeHeight: number;
   minElevation: number;
   visualScale: number;
+}
+
+// ─── Print scaling ────────────────────────────────────────────────────────────
+
+/**
+ * STL files are conventionally in millimetres.
+ * This function computes a uniform scale factor so the largest XZ footprint
+ * dimension of the terrain equals `targetMm` (default 150 mm = 15 cm), then
+ * applies it in-place to every geometry's position buffer.
+ *
+ * @param geometries  Array of BufferGeometries to rescale (mutated in place).
+ * @param dimWidth    Unscaled terrain width  (metadata.dimensions.width).
+ * @param dimHeight   Unscaled terrain height (metadata.dimensions.height).
+ * @param visualScale The visualScale already baked into the geometries.
+ * @param targetMm    Desired longest base dimension in millimetres (default 150).
+ */
+export function rescaleGeometriesToPrintSize(
+  geometries: THREE.BufferGeometry[],
+  dimWidth: number,
+  dimHeight: number,
+  visualScale: number,
+  targetMm: number = 150,
+): void {
+  // The terrain base spans (dimWidth * visualScale) × (dimHeight * visualScale)
+  // in Three.js units.  We want the larger of those two to map to targetMm.
+  const largestThreeJsUnit = Math.max(dimWidth, dimHeight) * visualScale;
+  const printScale = targetMm / largestThreeJsUnit;
+
+  for (const geo of geometries) {
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+    if (!pos) continue;
+    for (let i = 0; i < pos.count; i++) {
+      pos.setXYZ(
+        i,
+        pos.getX(i) * printScale,
+        pos.getY(i) * printScale,
+        pos.getZ(i) * printScale,
+      );
+    }
+    pos.needsUpdate = true;
+    geo.computeBoundingBox();
+    geo.computeVertexNormals();
+  }
 }
 
 // ─── Terrain solid ────────────────────────────────────────────────────────────
@@ -202,7 +256,6 @@ export function buildTerrainSolid(
     }
   };
 
-  // North (row=0), South (row=last), West (col=0), East (col=last)
   const north: number[] = [],
     south: number[] = [],
     west: number[] = [],
@@ -230,8 +283,7 @@ export function buildTerrainSolid(
 // ─── Route solid ─────────────────────────────────────────────────────────────
 
 /**
- * Rebuilds the route as a fully closed ribbon solid (top + bottom + left + right walls + end caps)
- * using the exact same math as Route.tsx.
+ * Rebuilds the route as a fully closed ribbon solid.
  */
 export function buildRouteSolid(
   p: RouteExportParams,
@@ -256,7 +308,6 @@ export function buildRouteSolid(
     (exaggeration + (rawEle - minElevation) * verticalExaggeration) *
     visualScale;
 
-  // Bilinear elevation sample — identical to Route.tsx
   const sampleEle = (px: number, py: number) => {
     const gridX = ((px + dimWidth / 2) / dimWidth) * (resolution - 1);
     const gridY = ((dimHeight / 2 - py) / dimHeight) * (resolution - 1);
@@ -278,7 +329,6 @@ export function buildRouteSolid(
     );
   };
 
-  // Build 3D centerline
   const pts3D = routePath.map(
     ({ x, y }) =>
       new THREE.Vector3(
@@ -297,7 +347,6 @@ export function buildRouteSolid(
   const UP = new THREE.Vector3(0, 1, 0);
   const halfW = routeWidth / 2;
 
-  // Per cross-section: 4 verts laid out as [LB, RB, LT, RT]
   for (let i = 0; i <= divisions; i++) {
     const pt = spline[i];
     const tangent = curve.getTangentAt(i / divisions).normalize();
@@ -308,28 +357,23 @@ export function buildRouteSolid(
     const LT = LB.clone().add(new THREE.Vector3(0, routeHeight, 0));
     const RT = RB.clone().add(new THREE.Vector3(0, routeHeight, 0));
 
-    verts.push(LB.x, LB.y, LB.z); // 0 left-bottom
-    verts.push(RB.x, RB.y, RB.z); // 1 right-bottom
-    verts.push(LT.x, LT.y, LT.z); // 2 left-top
-    verts.push(RT.x, RT.y, RT.z); // 3 right-top
+    verts.push(LB.x, LB.y, LB.z);
+    verts.push(RB.x, RB.y, RB.z);
+    verts.push(LT.x, LT.y, LT.z);
+    verts.push(RT.x, RT.y, RT.z);
   }
 
   for (let i = 0; i < divisions; i++) {
     const c = i * 4,
       nx = c + 4;
-    // Top face
-    indices.push(c + 2, c + 3, nx + 2, c + 3, nx + 3, nx + 2);
-    // Bottom face (reversed)
-    indices.push(c + 0, nx + 0, c + 1, c + 1, nx + 0, nx + 1);
-    // Left wall
-    indices.push(c + 0, c + 2, nx + 0, c + 2, nx + 2, nx + 0);
-    // Right wall
-    indices.push(c + 1, nx + 1, c + 3, c + 3, nx + 1, nx + 3);
+    indices.push(c + 2, c + 3, nx + 2, c + 3, nx + 3, nx + 2); // top
+    indices.push(c + 0, nx + 0, c + 1, c + 1, nx + 0, nx + 1); // bottom
+    indices.push(c + 0, c + 2, nx + 0, c + 2, nx + 2, nx + 0); // left
+    indices.push(c + 1, nx + 1, c + 3, c + 3, nx + 1, nx + 3); // right
   }
 
-  // Start cap
+  // End caps
   indices.push(0, 2, 1, 1, 2, 3);
-  // End cap
   const E = divisions * 4;
   indices.push(E + 0, E + 1, E + 2, E + 1, E + 3, E + 2);
 

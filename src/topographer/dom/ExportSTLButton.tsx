@@ -3,10 +3,14 @@ import {
   exportToSTL,
   buildTerrainSolid,
   buildRouteSolid,
+  rescaleGeometriesToPrintSize,
 } from "@/lib/exportSTL";
 import { Download } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useState } from "react";
+
+/** Longest base dimension in millimetres for the printed model (150 mm = 15 cm). */
+const PRINT_TARGET_MM = 150;
 
 export function ExportSTLButton() {
   const {
@@ -20,7 +24,6 @@ export function ExportSTLButton() {
 
   const [isExporting, setIsExporting] = useState(false);
 
-  // Only show once terrain data is in memory
   const hasData = !!elevationData && !!metadata;
   if (!hasData) return null;
 
@@ -38,7 +41,7 @@ export function ExportSTLButton() {
     setIsExporting(true);
     const toastId = toast.loading("Building STL solid…");
 
-    // Use a small timeout so the loading toast renders before heavy computation
+    // Allow the loading toast to render before heavy computation
     await new Promise((r) => setTimeout(r, 50));
 
     try {
@@ -75,6 +78,16 @@ export function ExportSTLButton() {
         if (routeGeo) geos.push(routeGeo);
       }
 
+      // ── 3. Rescale ALL geometries uniformly so the longest base = 15 cm ──
+      //       STL units are millimetres, so target = 150 mm.
+      rescaleGeometriesToPrintSize(
+        geos,
+        metadata.dimensions.width,
+        metadata.dimensions.height,
+        visualScale,
+        PRINT_TARGET_MM,
+      );
+
       const trackName = metadata.name?.replace(/[^a-z0-9]/gi, "_") ?? "terrain";
 
       exportToSTL(geos, `${trackName}.stl`);
@@ -82,7 +95,7 @@ export function ExportSTLButton() {
       // Dispose temporary geometries
       geos.forEach((g) => g.dispose());
 
-      toast.success("STL exported", { id: toastId });
+      toast.success("STL exported (15 cm base)", { id: toastId });
     } catch (e) {
       console.error(e);
       toast.error("Export failed. Check console for details.", { id: toastId });
@@ -97,7 +110,7 @@ export function ExportSTLButton() {
       disabled={isExporting}
       title={
         isReady
-          ? "Export terrain + route as a printable STL solid"
+          ? "Export terrain + route as a printable STL solid (15 cm longest side)"
           : "Waiting for terrain to finish loading…"
       }
       className={`
