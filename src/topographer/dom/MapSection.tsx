@@ -163,11 +163,11 @@ export function MapSection() {
             if (isBuilding) {
               for (const pt of allContourPts) {
                 const ele = sampleEle(pt.x, pt.y);
-                const dy = (baseExag + (ele - minEle) * vExag) * visualScale;
+                const dy = baseExag + (ele - minEle) * vExag * visualScale;
                 if (dy > maxDrapedY) maxDrapedY = dy;
               }
             }
-            const roofY = maxDrapedY + layerHeight * visualScale;
+            const roofY = maxDrapedY + layerHeight;
 
             const polyBaseIdx = vOffset / 3;
 
@@ -186,13 +186,11 @@ export function MapSection() {
             for (let i = 0; i < meshVertices.length; i++) {
               const pt = meshVertices[i];
               const ele = sampleEle(pt.x, pt.y);
-              const drapedY = (baseExag + (ele - minEle) * vExag) * visualScale;
+              const drapedY = baseExag + (ele - minEle) * vExag * visualScale;
 
               vertices.push(pt.x * visualScale, drapedY, -pt.y * visualScale);
 
-              const topY = isBuilding
-                ? roofY
-                : drapedY + layerHeight * visualScale;
+              const topY = isBuilding ? roofY : drapedY + layerHeight;
               vertices.push(pt.x * visualScale, topY, -pt.y * visualScale);
             }
 
@@ -217,11 +215,8 @@ export function MapSection() {
               for (let i = 0; i < ringLen; i++) {
                 const p = ring[i];
                 const ele = sampleEle(p.x, p.y);
-                const drapedY =
-                  (baseExag + (ele - minEle) * vExag) * visualScale;
-                const topY = isBuilding
-                  ? roofY
-                  : drapedY + layerHeight * visualScale;
+                const drapedY = baseExag + (ele - minEle) * vExag * visualScale;
+                const topY = isBuilding ? roofY : drapedY + layerHeight;
 
                 vertices.push(p.x * visualScale, drapedY, -p.y * visualScale);
                 vertices.push(p.x * visualScale, topY, -p.y * visualScale);

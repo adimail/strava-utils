@@ -56,7 +56,7 @@ export function TerrainSection() {
         const baseExag = settings.exaggeration;
         chunk.gridIndices.forEach((idx, i) => {
           const rawEle = chunk.elevations[i];
-          const scaledY = (baseExag + (rawEle - minEle) * vExag) * visualScale;
+          const scaledY = baseExag + (rawEle - minEle) * vExag * visualScale;
           pos.setY(idx, scaledY);
         });
         pos.needsUpdate = true;

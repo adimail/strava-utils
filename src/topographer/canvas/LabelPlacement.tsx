@@ -5,7 +5,7 @@ import { Text3D } from "@react-three/drei";
 import { useTopographerStore } from "@/store/useTopographerStore";
 
 export function LabelPlacement() {
-  const { placingLabelText, setPlacingLabelText, addLabel, visualScale } =
+  const { placingLabelText, setPlacingLabelText, addLabel } =
     useTopographerStore();
   const previewRef = useRef<THREE.Group>(null);
   const { gl, camera, scene } = useThree();
@@ -56,10 +56,10 @@ export function LabelPlacement() {
             text: placingLabelText,
             position: [hit.point.x, hit.point.y, hit.point.z],
             rotation: [quaternion.x, quaternion.y, quaternion.z, quaternion.w],
-            size: 20,
-            height: 15,
+            size: 80,
+            height: 10,
             localRotation: 0,
-            sink: 5, // Default sink value to ensure immediate ground contact
+            sink: 5,
           });
           setPlacingLabelText(null);
         }
@@ -103,16 +103,15 @@ export function LabelPlacement() {
 
   return (
     <group ref={previewRef} visible={false}>
-      {/* Visual preview also applies default sink */}
-      <group position={[0, 0, -5 * visualScale]}>
+      <group position={[0, 0, -5]}>
         <Text3D
           font="/fonts/Inter_Bold.json"
-          size={20 * visualScale}
-          height={20 * visualScale}
+          size={80}
+          height={15}
           curveSegments={12}
           bevelEnabled
-          bevelThickness={0.5 * visualScale}
-          bevelSize={0.5 * visualScale}
+          bevelThickness={0.5}
+          bevelSize={0.5}
           bevelOffset={0}
           bevelSegments={3}
         >

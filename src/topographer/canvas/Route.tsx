@@ -54,8 +54,8 @@ export function TopographerRoute() {
         (1 - tx) * ty * h01 +
         tx * ty * h11;
       const y =
-        (exaggeration + (rawH - minElevation) * verticalExaggeration) *
-        visualScale;
+        exaggeration +
+        (rawH - minElevation) * verticalExaggeration * visualScale;
       return new THREE.Vector3(p.x * visualScale, y + 0.5, -p.y * visualScale);
     });
 

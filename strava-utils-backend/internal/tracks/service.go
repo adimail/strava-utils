@@ -89,12 +89,12 @@ func (s *Service) ProcessGPX(ctx context.Context, content []byte, filename strin
 		Labels:     []TextLabel{},
 		Settings: TopographerSettings{
 			Resolution:           128,
-			Exaggeration:         50,
+			Exaggeration:         20.0,
 			VerticalExaggeration: 1.0,
-			RouteWidth:           20,
-			RouteHeight:          40,
-			BuildingsHeight:      20,
-			WaterHeight:          2,
+			RouteWidth:           20.0,
+			RouteHeight:          5.0,
+			BuildingsHeight:      15.0,
+			WaterHeight:          2.0,
 		},
 	}
 

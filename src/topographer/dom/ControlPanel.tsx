@@ -6,7 +6,7 @@ import { RouteSection } from "./RouteSection";
 import { LabelSection } from "./LabelSection";
 import { ExportSTLButton } from "./ExportSTLButton";
 import { useTopographerStore } from "@/store/useTopographerStore";
-import { Trash2, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 
 export interface ControlSliderProps {
   label: string;
@@ -18,8 +18,7 @@ export interface ControlSliderProps {
 }
 
 export function TopographerControlPanel() {
-  const { trackId, settings, metadata, updateSetting, reset } =
-    useTopographerStore();
+  const { trackId, settings, metadata, updateSetting } = useTopographerStore();
 
   return (
     <aside className="w-72 bg-muted border-r border-border flex flex-col flex-shrink-0 z-40 overflow-hidden">
@@ -43,20 +42,14 @@ export function TopographerControlPanel() {
                 <span className="truncate font-bold text-text-primary pr-2">
                   {metadata?.name}
                 </span>
-                <button
-                  onClick={reset}
-                  className="text-text-dim hover:text-error transition-colors"
-                >
-                  <Trash2 size={12} />
-                </button>
               </div>
 
               <div className="p-3 space-y-3">
                 <ControlSlider
                   label="Thickness"
                   value={settings.exaggeration}
-                  min={10}
-                  max={500}
+                  min={5}
+                  max={200}
                   onChange={(v: number) => updateSetting("exaggeration", v)}
                 />
                 <ControlSlider
@@ -73,14 +66,14 @@ export function TopographerControlPanel() {
                   label="Route H"
                   value={settings.routeHeight}
                   min={1}
-                  max={100}
+                  max={50}
                   onChange={(v: number) => updateSetting("routeHeight", v)}
                 />
                 <ControlSlider
                   label="Route W"
                   value={settings.routeWidth}
-                  min={1}
-                  max={50}
+                  min={5}
+                  max={100}
                   onChange={(v: number) => updateSetting("routeWidth", v)}
                 />
                 <ControlSlider
@@ -94,7 +87,7 @@ export function TopographerControlPanel() {
                   label="Water H"
                   value={settings.waterHeight}
                   min={0}
-                  max={10}
+                  max={20}
                   step={0.5}
                   onChange={(v: number) => updateSetting("waterHeight", v)}
                 />

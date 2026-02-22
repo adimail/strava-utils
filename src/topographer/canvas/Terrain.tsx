@@ -74,8 +74,8 @@ export function TopographerTerrain() {
       const col = i % resolution;
       const rawEle = elevationData[i] || minElevation;
       const y =
-        (exaggeration + (rawEle - minElevation) * verticalExaggeration) *
-        visualScale;
+        exaggeration +
+        (rawEle - minElevation) * verticalExaggeration * visualScale;
       vertices[vIdx++] = gridOriginX + col * stepX;
       vertices[vIdx++] = y;
       vertices[vIdx++] = -(gridOriginZ - row * stepZ);

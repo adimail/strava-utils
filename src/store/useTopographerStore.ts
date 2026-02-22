@@ -106,11 +106,11 @@ export const useTopographerStore = create<TopographerState>((set, get) => ({
   labelGeometries: {},
   settings: {
     resolution: 128,
-    exaggeration: 50,
+    exaggeration: 20,
     verticalExaggeration: 1.0,
     routeWidth: 20,
-    routeHeight: 40,
-    buildingsHeight: 20,
+    routeHeight: 5,
+    buildingsHeight: 15,
     waterHeight: 2,
   },
   setTrackMetadata: (metadata) => {

@@ -162,8 +162,7 @@ export function buildTerrainSolid(
   const floorY = 0;
 
   const scaledY = (rawEle: number) =>
-    (exaggeration + (rawEle - minElevation) * verticalExaggeration) *
-    visualScale;
+    exaggeration + (rawEle - minElevation) * verticalExaggeration * visualScale;
 
   const verts: number[] = [];
   const indices: number[] = [];
@@ -265,8 +264,7 @@ export function buildRouteSolid(
   if (routePath.length < 2) return null;
 
   const scaledY = (rawEle: number) =>
-    (exaggeration + (rawEle - minElevation) * verticalExaggeration) *
-    visualScale;
+    exaggeration + (rawEle - minElevation) * verticalExaggeration * visualScale;
 
   const sampleEle = (px: number, py: number) => {
     const gridX = ((px + dimWidth / 2) / dimWidth) * (resolution - 1);

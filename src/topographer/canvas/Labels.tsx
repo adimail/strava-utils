@@ -5,8 +5,7 @@ import { useThree } from "@react-three/fiber";
 import { useTopographerStore } from "@/store/useTopographerStore";
 
 export function Labels() {
-  const { labels, visualScale, activeLabelId, setActiveLabelId } =
-    useTopographerStore();
+  const { labels, activeLabelId, setActiveLabelId } = useTopographerStore();
 
   return (
     <group>
@@ -14,7 +13,6 @@ export function Labels() {
         <LabelMesh
           key={label.id}
           label={label}
-          visualScale={visualScale}
           isActive={activeLabelId === label.id}
           onClick={() => setActiveLabelId(label.id)}
         />
@@ -23,7 +21,7 @@ export function Labels() {
   );
 }
 
-function LabelMesh({ label, visualScale, isActive, onClick }: any) {
+function LabelMesh({ label, isActive, onClick }: any) {
   const { setLabelGeometry, updateLabel } = useTopographerStore();
   const { camera, scene, gl, controls } = useThree();
 
@@ -31,7 +29,6 @@ function LabelMesh({ label, visualScale, isActive, onClick }: any) {
   const groupRef = useRef<THREE.Group>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Sync Geometry for Export
   useEffect(() => {
     if (meshRef.current && meshRef.current.geometry) {
       meshRef.current.updateMatrixWorld();
@@ -47,12 +44,10 @@ function LabelMesh({ label, visualScale, isActive, onClick }: any) {
     label.text,
     label.position,
     label.rotation,
-    visualScale,
     setLabelGeometry,
     label.id,
   ]);
 
-  // Drop logic: Finalize position and update store
   const dropText = useCallback(() => {
     setIsDragging(false);
     if (controls) (controls as any).enabled = true;
@@ -68,7 +63,6 @@ function LabelMesh({ label, visualScale, isActive, onClick }: any) {
     }
   }, [controls, gl, label.id, updateLabel]);
 
-  // Global Key Listener: Drop text immediately if Ctrl/Cmd is released
   useEffect(() => {
     const handleGlobalKeyUp = (e: KeyboardEvent) => {
       if (isDragging && (e.key === "Control" || e.key === "Meta")) {
@@ -83,7 +77,7 @@ function LabelMesh({ label, visualScale, isActive, onClick }: any) {
   const handlePointerDown = (e: any) => {
     if (e.ctrlKey || e.metaKey) {
       e.stopPropagation();
-      e.target.setPointerCapture(e.pointerId); // Keep receiving events even if mouse leaves mesh
+      e.target.setPointerCapture(e.pointerId);
       setIsDragging(true);
       if (controls) (controls as any).enabled = false;
       gl.domElement.style.cursor = "grabbing";
@@ -96,7 +90,6 @@ function LabelMesh({ label, visualScale, isActive, onClick }: any) {
   const handlePointerMove = (e: any) => {
     if (!isDragging || !groupRef.current) return;
 
-    // Safety check: if they stopped holding the key without a keyup event (browser focus lost, etc)
     if (!e.ctrlKey && !e.metaKey) {
       dropText();
       return;
@@ -158,16 +151,16 @@ function LabelMesh({ label, visualScale, isActive, onClick }: any) {
       }}
     >
       <group rotation={[0, 0, THREE.MathUtils.degToRad(label.localRotation)]}>
-        <group position={[0, 0, -label.sink * visualScale]}>
+        <group position={[0, 0, -label.sink]}>
           <Text3D
             ref={meshRef}
             font="/fonts/Inter_Bold.json"
-            size={label.size * visualScale}
-            height={(label.height + label.sink) * visualScale}
+            size={label.size}
+            height={label.height + label.sink}
             curveSegments={12}
             bevelEnabled
-            bevelThickness={0.5 * visualScale}
-            bevelSize={0.5 * visualScale}
+            bevelThickness={0.5}
+            bevelSize={0.5}
             bevelOffset={0}
             bevelSegments={3}
           >

@@ -33,13 +33,8 @@ export function RouteMarker() {
     const y0 = Math.max(0, Math.min(resolution - 1, Math.floor(gridY)));
     const rawH = elevationData[y0 * resolution + x0] || minElevation;
     const y =
-      (exaggeration + (rawH - minElevation) * verticalExaggeration) *
-      visualScale;
-    return new THREE.Vector3(
-      p.x * visualScale,
-      y + 20 * visualScale,
-      -p.y * visualScale,
-    );
+      exaggeration + (rawH - minElevation) * verticalExaggeration * visualScale;
+    return new THREE.Vector3(p.x * visualScale, y + 20, -p.y * visualScale);
   }, [
     hoveredPointIndex,
     routePath,
