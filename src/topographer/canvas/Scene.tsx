@@ -32,8 +32,8 @@ export function TopographerScene() {
         args={[10000, 10000]}
         sectionSize={1000}
         cellSize={100}
-        cellColor="#282828"
-        sectionColor="#383838"
+        cellColor="#4a4a4a"
+        sectionColor="#6a6a6a"
         fadeDistance={50000}
         infiniteGrid
       />
