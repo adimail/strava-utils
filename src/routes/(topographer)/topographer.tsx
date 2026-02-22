@@ -1,15 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { TopographerScene } from "@/topographer/canvas/Scene";
+import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { TopographerControlPanel } from "@/topographer/dom/ControlPanel";
 import { ElevationProfile } from "@/topographer/dom/ElevationProfile";
 import { InfoDrawer } from "@/topographer/dom/InfoDrawer";
 import { useTopographerStore } from "@/store/useTopographerStore";
 
 export const Route = createFileRoute("/(topographer)/topographer")({
-  component: TopographerPage,
+  component: TopographerLayout,
 });
 
-function TopographerPage() {
+function TopographerLayout() {
   const { trackId } = useTopographerStore();
 
   return (
@@ -18,17 +17,7 @@ function TopographerPage() {
         <TopographerControlPanel />
 
         <div className="flex-1 relative bg-black border-r border-border">
-          <TopographerScene />
-          {trackId && (
-            <div className="absolute top-4 left-4 pointer-events-none opacity-40">
-              <div className="text-[10px] text-brand uppercase font-bold tracking-[0.2em]">
-                User Perspective
-              </div>
-              <div className="text-[10px] text-white/50">
-                (1) Scene Collection
-              </div>
-            </div>
-          )}
+          <Outlet />
         </div>
 
         {trackId && <InfoDrawer />}

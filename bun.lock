@@ -31,6 +31,7 @@
         "@rsbuild/core": "^1",
         "@rsbuild/plugin-react": "^1",
         "@tanstack/router-plugin": "^1.150.0",
+        "@types/lodash": "^4.17.23",
         "@types/mapbox__vector-tile": "^2.0.0",
         "@types/pbf": "^3.0.5",
         "@types/react": "^18",
@@ -338,6 +339,8 @@
     "@types/istanbul-reports": ["@types/istanbul-reports@3.0.4", "", { "dependencies": { "@types/istanbul-lib-report": "*" } }, "sha512-pk2B1NWalF9toCRu6gjBzR69syFjP4Od8WRAX+0mmf9lAjCRicLOWc+ZrxZHx/0XRjotgkF9t6iaMJ+aXcOdZQ=="],
 
     "@types/json-schema": ["@types/json-schema@7.0.15", "", {}, "sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA=="],
+
+    "@types/lodash": ["@types/lodash@4.17.23", "", {}, "sha512-RDvF6wTulMPjrNdCoYRC8gNR880JNGT8uB+REUpC2Ns4pRqQJhGz90wh7rgdXDPpCczF3VGktDuFGVnz8zP7HA=="],
 
     "@types/mapbox__vector-tile": ["@types/mapbox__vector-tile@2.0.0", "", { "dependencies": { "@mapbox/vector-tile": "*" } }, "sha512-Cg8Ue+JIHTgi96eAjeOdT/Rj3ftU327v7bhi1buQ67xV5wdkaCOhzrLGq8E7vxZM/h2EqOKJTYETwwqm0lyvWw=="],
 

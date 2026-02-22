@@ -19,6 +19,8 @@ func SetupRouter(h *TracksHandler) *gin.Engine {
 		v1.GET("/tracks", h.ListTracks)
 		v1.GET("/tracks/:id", h.GetTrack)
 		v1.POST("/tracks", h.UploadTrack)
+		v1.PUT("/tracks/:id/labels", h.UpdateLabels)
+		v1.PUT("/tracks/:id/settings", h.UpdateSettings)
 		v1.GET("/tracks/:id/terrain/chunk/:index", h.GetTerrainChunk)
 		v1.GET("/tracks/:id/route", h.GetRoute)
 		v1.GET("/tracks/:id/map", h.GetMapFeatures)

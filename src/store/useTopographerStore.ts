@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import * as THREE from "three";
-import { TrackMetadata } from "@/services/geometry";
+import {
+  TrackMetadata,
+  updateTrackLabels,
+  updateTrackSettings,
+} from "@/services/geometry";
+import debounce from "lodash/debounce";
 
 export type LoadingPhase =
   | "IDLE"
@@ -10,7 +15,18 @@ export type LoadingPhase =
   | "MAP"
   | "COMPLETE";
 
-interface TopographerSettings {
+export interface TextLabel {
+  id: string;
+  text: string;
+  position: [number, number, number];
+  rotation: [number, number, number, number];
+  size: number;
+  height: number;
+  localRotation: number;
+  sink: number;
+}
+
+export interface TopographerSettings {
   resolution: number;
   exaggeration: number;
   verticalExaggeration: number;
@@ -33,6 +49,10 @@ interface TopographerState {
   settings: TopographerSettings;
   hoveredPointIndex: number | null;
   isDrawerOpen: boolean;
+  labels: TextLabel[];
+  activeLabelId: string | null;
+  placingLabelText: string | null;
+  labelGeometries: Record<string, THREE.BufferGeometry>;
   setTrackMetadata: (metadata: TrackMetadata) => void;
   setLoadingPhase: (phase: LoadingPhase) => void;
   initializeElevationData: (size: number, defaultValue: number) => void;
@@ -47,10 +67,28 @@ interface TopographerState {
     key: K,
     value: TopographerSettings[K],
   ) => void;
+  syncSettings: () => void;
+  addLabel: (label: TextLabel) => void;
+  updateLabel: (
+    id: string,
+    updates: Partial<TextLabel>,
+    sync?: boolean,
+  ) => void;
+  removeLabel: (id: string) => void;
+  setPlacingLabelText: (text: string | null) => void;
+  setActiveLabelId: (id: string | null) => void;
+  setLabelGeometry: (id: string, geo: THREE.BufferGeometry) => void;
   reset: () => void;
 }
 
-export const useTopographerStore = create<TopographerState>((set) => ({
+const debouncedSyncSettings = debounce(
+  (trackId: string, settings: TopographerSettings) => {
+    updateTrackSettings(trackId, settings);
+  },
+  1000,
+);
+
+export const useTopographerStore = create<TopographerState>((set, get) => ({
   trackId: null,
   metadata: null,
   visualScale: 1,
@@ -62,6 +100,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
   mapGeometries: {},
   hoveredPointIndex: null,
   isDrawerOpen: false,
+  labels: [],
+  activeLabelId: null,
+  placingLabelText: null,
+  labelGeometries: {},
   settings: {
     resolution: 128,
     exaggeration: 50,
@@ -90,6 +132,11 @@ export const useTopographerStore = create<TopographerState>((set) => ({
       routeGeometry: null,
       loadingPhase: metadata.status === "ready" ? "TERRAIN" : "PROCESSING",
       hoveredPointIndex: null,
+      labels: metadata.labels || [],
+      settings: metadata.settings || get().settings,
+      activeLabelId: null,
+      placingLabelText: null,
+      labelGeometries: {},
     });
   },
   setLoadingPhase: (loadingPhase) => set({ loadingPhase }),
@@ -113,13 +160,60 @@ export const useTopographerStore = create<TopographerState>((set) => ({
     })),
   setHoveredPointIndex: (hoveredPointIndex) => set({ hoveredPointIndex }),
   setDrawerOpen: (isDrawerOpen) => set({ isDrawerOpen }),
-  updateSetting: (key, value) =>
+  addLabel: (label) => {
+    set((state) => ({ labels: [...state.labels, label] }));
+    const state = get();
+    if (state.trackId) updateTrackLabels(state.trackId, state.labels);
+  },
+  updateLabel: (id, updates, sync = true) => {
+    set((state) => ({
+      labels: state.labels.map((l) => (l.id === id ? { ...l, ...updates } : l)),
+    }));
+    if (sync) {
+      const state = get();
+      if (state.trackId) updateTrackLabels(state.trackId, state.labels);
+    }
+  },
+  removeLabel: (id) => {
     set((state) => {
-      const newState = { settings: { ...state.settings, [key]: value } };
+      const newGeos = { ...state.labelGeometries };
+      if (newGeos[id]) {
+        newGeos[id].dispose();
+        delete newGeos[id];
+      }
+      return {
+        labels: state.labels.filter((l) => l.id !== id),
+        labelGeometries: newGeos,
+        activeLabelId: state.activeLabelId === id ? null : state.activeLabelId,
+      };
+    });
+    const state = get();
+    if (state.trackId) updateTrackLabels(state.trackId, state.labels);
+  },
+  setPlacingLabelText: (text) => set({ placingLabelText: text }),
+  setActiveLabelId: (id) => set({ activeLabelId: id }),
+  setLabelGeometry: (id, geo) =>
+    set((state) => ({
+      labelGeometries: { ...state.labelGeometries, [id]: geo },
+    })),
+  syncSettings: () => {
+    const { trackId, settings } = get();
+    if (trackId) updateTrackSettings(trackId, settings);
+  },
+  updateSetting: (key, value) => {
+    set((state) => {
+      const newSettings = { ...state.settings, [key]: value };
+      const newState = { settings: newSettings };
+
+      if (state.trackId) {
+        debouncedSyncSettings(state.trackId, newSettings);
+      }
+
       if (key === "resolution" && state.trackId) {
         state.terrainGeometry?.dispose();
         state.routeGeometry?.dispose();
         Object.values(state.mapGeometries).forEach((g) => g.dispose());
+        Object.values(state.labelGeometries).forEach((g) => g.dispose());
 
         return {
           ...newState,
@@ -130,15 +224,21 @@ export const useTopographerStore = create<TopographerState>((set) => ({
           mapGeometries: {},
           routePath: null,
           hoveredPointIndex: null,
+          labels: [],
+          activeLabelId: null,
+          placingLabelText: null,
+          labelGeometries: {},
         };
       }
       return newState;
-    }),
+    });
+  },
   reset: () => {
     set((state) => {
       state.terrainGeometry?.dispose();
       state.routeGeometry?.dispose();
       Object.values(state.mapGeometries).forEach((g) => g.dispose());
+      Object.values(state.labelGeometries).forEach((g) => g.dispose());
       return {
         trackId: null,
         metadata: null,
@@ -151,6 +251,10 @@ export const useTopographerStore = create<TopographerState>((set) => ({
         mapGeometries: {},
         hoveredPointIndex: null,
         isDrawerOpen: false,
+        labels: [],
+        activeLabelId: null,
+        placingLabelText: null,
+        labelGeometries: {},
       };
     });
   },

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   uploadGPXTrack,
+  updateTrackSettings,
   getTerrainChunk,
   getRoutePath,
   getMapFeatures,
@@ -10,6 +11,7 @@ import {
   type TerrainChunk,
 } from "@/services/geometry";
 import { useState, useEffect } from "react";
+import { TopographerSettings } from "@/store/useTopographerStore";
 
 export const geometryKeys = {
   all: ["geometry"] as const,
@@ -34,6 +36,23 @@ export function useUploadTrack() {
     mutationFn: uploadGPXTrack,
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: geometryKeys.tracks() });
+      queryClient.setQueryData(geometryKeys.track(data.trackId), data);
+    },
+  });
+}
+
+export function useUpdateTrackSettings() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      trackId,
+      settings,
+    }: {
+      trackId: string;
+      settings: TopographerSettings;
+    }) => updateTrackSettings(trackId, settings),
+    onSuccess: (data) => {
       queryClient.setQueryData(geometryKeys.track(data.trackId), data);
     },
   });

@@ -3,52 +3,27 @@ import { useTopographerStore } from "@/store/useTopographerStore";
 import { useRef } from "react";
 import { Upload, FileType } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { apiFetch } from "@/api";
-import { TrackMetadata } from "@/services/geometry";
+import { useNavigate } from "@tanstack/react-router";
 
 export function UploadSection() {
   const fileRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
   const { mutateAsync, isPending } = useUploadTrack();
-  const setTrackMetadata = useTopographerStore((s) => s.setTrackMetadata);
-
-  const pollTrackStatus = async (trackId: string): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const check = async () => {
-        try {
-          const data = await apiFetch<TrackMetadata>(`/tracks/${trackId}`);
-          if (data.status === "ready") {
-            setTrackMetadata(data);
-            resolve("Satellite elevation data acquired!");
-          } else if (data.status === "error") {
-            reject(new Error("Backend elevation processing failed."));
-          } else {
-            setTimeout(check, 2000); // Poll every 2 seconds
-          }
-        } catch (e) {
-          reject(e);
-        }
-      };
-      check();
-    });
-  };
+  const { setTrackMetadata, setLoadingPhase } = useTopographerStore();
 
   const handleUpload = async (file: File) => {
     const processPromise = (async () => {
-      // 1. Initial Upload
+      setLoadingPhase("PROCESSING");
       const data = await mutateAsync(file);
       setTrackMetadata(data);
-
-      // 2. Return if already ready
-      if (data.status === "ready") return "Track loaded successfully.";
-
-      // 3. Poll if processing
-      return await pollTrackStatus(data.trackId);
+      navigate({ to: "/topographer/$id", params: { id: data.trackId } });
+      return "Track uploaded. Building terrain...";
     })();
 
     toast.promise(processPromise, {
-      loading: "Backend: Fetching satellite elevations...",
+      loading: "Geometry Engine: Uploading GPX...",
       success: (msg) => msg,
-      error: (err) => `Error: ${err.message || "Failed to process track"}`,
+      error: (err) => `Error: ${err.message || "Upload failed"}`,
     });
   };
 

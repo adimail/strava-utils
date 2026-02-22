@@ -19,6 +19,7 @@ export function ExportSTLButton() {
     elevationData,
     routePath,
     mapGeometries,
+    labelGeometries,
     metadata,
     settings,
     visualScale,
@@ -91,9 +92,14 @@ export function ExportSTLButton() {
           Object.entries(mapGeometries).map(([k, v]) => [k, v.clone()]),
         );
 
+        const textGeos = Object.fromEntries(
+          Object.entries(labelGeometries).map(([k, v]) => [k, v.clone()]),
+        );
+
         const allGeos: THREE.BufferGeometry[] = [
           terrainGeo,
           ...Object.values(featureGeos),
+          ...Object.values(textGeos),
           ...(routeGeo ? [routeGeo] : []),
         ];
 
@@ -115,7 +121,11 @@ export function ExportSTLButton() {
 
         zip.file(
           "terrain.stl",
-          generateSTL([terrainGeo, ...Object.values(featureGeos)]),
+          generateSTL([
+            terrainGeo,
+            ...Object.values(featureGeos),
+            ...Object.values(textGeos),
+          ]),
         );
 
         zip.file("combined.stl", generateSTL(allGeos));
@@ -130,6 +140,7 @@ Print Size Target: ${PRINT_TARGET_MM}mm`,
         const objMap: Record<string, THREE.BufferGeometry> = {
           Terrain: terrainGeo,
           ...featureGeos,
+          ...textGeos,
           ...(routeGeo ? { Route: routeGeo } : {}),
         };
 
@@ -163,6 +174,7 @@ Print Size Target: ${PRINT_TARGET_MM}mm`,
     metadata,
     routePath,
     mapGeometries,
+    labelGeometries,
     settings,
     visualScale,
     isExporting,

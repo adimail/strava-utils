@@ -10,6 +10,8 @@ import { TopographerRoute } from "./Route";
 import { TopographerMap } from "./Map";
 import { RouteMarker } from "./RouteMarker";
 import { TerrainSkeleton } from "./TerrainSkeleton";
+import { Labels } from "./Labels";
+import { LabelPlacement } from "./LabelPlacement";
 
 export function TopographerScene() {
   return (
@@ -30,8 +32,8 @@ export function TopographerScene() {
         args={[10000, 10000]}
         sectionSize={1000}
         cellSize={100}
-        cellColor="#282828"
-        sectionColor="#383838"
+        cellColor="#4a4a4a"
+        sectionColor="#6a6a6a"
         fadeDistance={50000}
         infiniteGrid
       />
@@ -45,6 +47,8 @@ export function TopographerScene() {
       <TopographerMap />
       <TopographerRoute />
       <RouteMarker />
+      <Labels />
+      <LabelPlacement />
 
       <OrbitControls
         makeDefault

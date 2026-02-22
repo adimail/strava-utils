@@ -10,9 +10,9 @@ export function TerrainSkeleton() {
   useFrame(({ clock }) => {
     if (meshRef.current) {
       const material = meshRef.current.material as THREE.MeshStandardMaterial;
-      const pulse = Math.sin(clock.getElapsedTime() * 3) * 0.5 + 0.5;
-      material.opacity = 0.1 + pulse * 0.2;
-      material.emissiveIntensity = 0.1 + pulse * 0.5;
+      const pulse = Math.sin(clock.getElapsedTime() * 4) * 0.5 + 0.5;
+      material.opacity = 0.05 + pulse * 0.15;
+      material.emissiveIntensity = 0.2 + pulse * 0.8;
     }
   });
 
@@ -24,14 +24,15 @@ export function TerrainSkeleton() {
   const height = metadata.dimensions.height * visualScale;
 
   return (
-    <mesh ref={meshRef} rotation-x={-Math.PI / 2} position={[0, 10, 0]}>
-      <planeGeometry args={[width, height, 40, 40]} />
+    <mesh ref={meshRef} rotation-x={-Math.PI / 2} position={[0, 20, 0]}>
+      <planeGeometry args={[width, height, 50, 50]} />
       <meshStandardMaterial
         color="#fde047"
         emissive="#fde047"
         wireframe
         transparent
         depthWrite={false}
+        blending={THREE.AdditiveBlending}
       />
     </mesh>
   );
