@@ -1,78 +1,33 @@
 import { defineConfig } from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/rspack";
-import { pluginCssMinimizer } from "@rsbuild/plugin-css-minimizer";
+
+/** Where the site is served from, e.g. /strava-utils on GitHub Pages. */
+const base = `/${(process.env.BASE_PATH ?? "").replace(/^\/+|\/+$/g, "")}`;
+const root = base === "/" ? "/" : `${base}/`;
 
 export default defineConfig({
-  plugins: [pluginReact(), pluginCssMinimizer()],
+  server: { base },
+  output: { assetPrefix: root },
+  plugins: [pluginReact()],
   html: {
-    title: "StravaMap3D",
+    title: "Topographer: turn your paths into 3D landscapes",
     meta: {
-      description: "Boilerplate for React applications",
+      description: "Turn a GPX, FIT or TCX file into a 3D terrain model you can print, share or animate. Runs entirely in your browser.",
+      "theme-color": "#0a0a0a",
+      viewport: "width=device-width, initial-scale=1, viewport-fit=cover",
     },
-    // appIcon: {
-    //   name: "StravaMap3D",
-    //   filename: "public/site.webmanifest",
-    //   icons: [
-    //     {
-    //       src: "public/favicon-96x96.png",
-    //       size: 96,
-    //     },
-    //     {
-    //       src: "public/apple-touch-icon.png",
-    //       target: "apple-touch-icon",
-    //       size: 180,
-    //     },
-    //   ],
-    // },
+    tags: [
+      { tag: "link", attrs: { rel: "icon", href: `${root}icon.svg`, type: "image/svg+xml" }, publicPath: false },
+      { tag: "link", attrs: { rel: "apple-touch-icon", href: `${root}icon-180.png` }, publicPath: false },
+      { tag: "link", attrs: { rel: "manifest", href: `${root}site.webmanifest` }, publicPath: false },
+    ],
   },
-  source: {
-    entry: {
-      index: "./src/main.tsx",
-    },
-  },
+  source: { entry: { index: "./src/main.tsx" } },
   tools: {
-    lightningcssLoader: false,
     rspack: {
-      experiments: {
-        css: true,
-      },
-      plugins: [
-        tanstackRouter({
-          target: "react",
-          autoCodeSplitting: false,
-        }),
-      ],
+      plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true })],
     },
-    postcss: {
-      postcssOptions: {
-        plugins: ["@tailwindcss/postcss"],
-      },
-    },
-  },
-  server: {
-    proxy: {
-      // Dev Mode: Proxy to Docker services exposed on localhost
-      // API Proxy: localhost:3000/api/v1 -> localhost:5000/v1
-      "/api": {
-        target: "http://localhost:5000",
-        changeOrigin: true,
-        secure: false,
-        pathRewrite: { "^/api": "" },
-      },
-      // Tiles Proxy: localhost:3000/maps/... -> localhost:8080/maps/...
-      "/maps": {
-        target: "http://localhost:8080",
-        changeOrigin: true,
-        secure: false,
-      },
-      // Backend go Proxy: localhost:8090/... -> localhost:8080/backend/...
-      "/backend": {
-        target: "http://localhost:8090",
-        changeOrigin: true,
-        secure: false,
-        pathRewrite: { "^/backend": "" },
-      },
-    },
+    postcss: { postcssOptions: { plugins: ["@tailwindcss/postcss"] } },
   },
 });

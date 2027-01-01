@@ -1,48 +1,25 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Outlet, createRootRouteWithContext } from "@tanstack/react-router";
+import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
 import { Toaster } from "react-hot-toast";
 
-interface RouterContext {
-  queryClient: QueryClient;
-}
-
-function RootLayout() {
-  const { queryClient } = Route.useRouteContext();
-
-  return (
-    <QueryClientProvider client={queryClient}>
+export const Route = createRootRoute({
+  component: () => (
+    <>
       <Outlet />
       <Toaster
-        position="top-right"
-        reverseOrder={false}
+        position="bottom-center"
         toastOptions={{
-          className: "font-['Figtree',sans-serif] text-sm font-medium",
-          style: {
-            borderRadius: "13px",
-            background: "#1a1a1a",
-            color: "#fff",
-            border: "1px solid #333",
-            boxShadow: "0px 4px 20px 0px rgba(0,0,0,0.5)",
-            padding: "12px 20px",
-          },
-          success: {
-            iconTheme: {
-              primary: "#fde047",
-              secondary: "#000",
-            },
-          },
-          error: {
-            iconTheme: {
-              primary: "#a22121",
-              secondary: "#fff",
-            },
-          },
+          style: { background: "var(--color-raised)", color: "var(--color-ink)", borderRadius: 999, border: "1px solid var(--color-line)", padding: "8px 14px", fontSize: 14, maxWidth: 460 },
+          success: { iconTheme: { primary: "#ffa36c", secondary: "#000" } },
         }}
       />
-    </QueryClientProvider>
-  );
-}
-
-export const Route = createRootRouteWithContext<RouterContext>()({
-  component: RootLayout,
+    </>
+  ),
+  notFoundComponent: () => (
+    <main className="grid min-h-dvh place-items-center text-center">
+      <div>
+        <h1 className="mb-4 text-xl font-semibold">Off the map</h1>
+        <Link to="/" className="inline-flex h-10 items-center rounded-full bg-ink px-5 font-medium text-black hover:bg-white">Go to your routes</Link>
+      </div>
+    </main>
+  ),
 });
