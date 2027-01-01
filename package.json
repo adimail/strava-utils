@@ -8,13 +8,7 @@
     "build": "rsbuild build",
     "preview": "rsbuild preview",
     "typecheck": "tsc --noEmit",
-    "test": "bun test tests/ --timeout 20000",
-    "docker:web": "docker compose up --build frontend",
-    "docker:dev": "docker-compose up osm-db tegola opentopodata",
-    "docker:prod": "docker-compose up --build",
-    "docker:down": "docker-compose down",
-    "docker:logs": "docker-compose logs -f",
-    "setup:osm": "bash services/tile-server/scripts/import-osm.sh"
+    "test": "bun test tests/ --timeout 20000"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.3",
@@ -46,7 +40,6 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.182.0",
-    "playwright": "^1.66.1",
     "typescript": "^5"
   }
 }

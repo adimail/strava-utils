@@ -1,7 +1,7 @@
 import { decodeTerrarium, type TileFetcher } from "./dem";
 import type { VectorFetcher } from "./features";
 
-/** Override at build time to self-host, e.g. with this repo's Tegola service. */
+/** Override at build time to use other tile hosts. */
 const TERRAIN_URL = import.meta.env.PUBLIC_TERRAIN_TILES_URL ||
   "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const VECTOR_URL = import.meta.env.PUBLIC_VECTOR_TILES_URL || "https://tiles.openfreemap.org/planet";

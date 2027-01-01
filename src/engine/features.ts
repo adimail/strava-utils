@@ -57,7 +57,7 @@ export async function loadFeatures(
   return out;
 }
 
-/** Understands the OpenMapTiles schema and this repo's own Tegola layers. */
+/** Reads tiles in the OpenMapTiles schema. */
 export function readTile(bytes: Uint8Array, p: Projection, z: number, x: number, y: number, out: MapFeatures) {
   const tile = new VectorTile(new PbfReader(bytes));
   const [ax, ay] = fromTile(p, x, y, z);
@@ -100,13 +100,11 @@ export function readTile(bytes: Uint8Array, p: Projection, z: number, x: number,
   each("landcover", green);
   each("landuse", green);
 
-  const building = (q: Record<string, any>, rings: Float32Array[], t: number) => {
+  each("building", (q, rings, t) => {
     if (t !== 3 || q.hide_3d) return;
     const height = Math.max(3, Number(q.render_height) || 8);
     for (const poly of groupRings(polygon(rings))) out.buildings.push({ rings: poly, height });
-  };
-  each("building", building);
-  each("buildings", building);
+  });
 
   each("transportation", (q, rings, t) => {
     const rank = ROAD_RANK[q.class ?? q.highway];

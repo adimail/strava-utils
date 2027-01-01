@@ -19,7 +19,6 @@ bun run dev        # http://localhost:3000
 | `bun run preview` | Serve that build locally |
 | `bun run test` | Engine tests |
 | `bun run typecheck` | TypeScript |
-| `bun run docker:web` | The app in nginx on port 3000 |
 
 ## Exports
 
@@ -56,13 +55,9 @@ Activities are stored in the browser (IndexedDB) and never uploaded. Elevation a
 - Elevation: [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), by Mapzen
 - Map: [OpenStreetMap](https://www.openstreetmap.org/copyright) through [OpenFreeMap](https://openfreemap.org)
 
-To use your own tiles, set these before building:
+To use other tile hosts, set these before building. Map tiles must follow the [OpenMapTiles](https://openmaptiles.org/schema/) schema.
 
 ```bash
 PUBLIC_TERRAIN_TILES_URL=https://example.com/terrarium/{z}/{x}/{y}.png
-PUBLIC_VECTOR_TILES_URL=http://localhost:8080/maps/maharashtra/{z}/{x}/{y}.pbf
+PUBLIC_VECTOR_TILES_URL=https://example.com/tiles/{z}/{x}/{y}.pbf
 ```
-
-## The self-hosted services
-
-The Go geometry engine (`strava-utils-backend`), Tegola (`services/tile-server`), OpenTopoData and their `make` commands are still in the repository. The app no longer needs any of them. Run `make help` for what each command does.
