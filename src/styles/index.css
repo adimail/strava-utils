@@ -1,70 +1,66 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
 @theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+
   --color-brand: #f5a623;
-  --color-brand-dark: #d48c00;
-  --color-brand-muted: rgba(245, 166, 35, 0.15);
+  --color-brand-strong: #ffb941;
+  --color-ground: #131110;
+  --color-panel: #1b1917;
+  --color-raised: #25221f;
+  --color-hover: #2f2b27;
+  --color-line: #332f2b;
+  --color-ink: #f4f0eb;
+  --color-soft: #b9b0a6;
+  --color-faint: #8f867c;
+  --color-danger: #ff7a66;
 
-  --color-error: #e74c3c;
-  --color-success: #2ecc71;
-
-  --color-background: #1d1d1d;
-  --color-surface: #3d3d3d;
-  --color-panel-header: #4d4d4d;
-  --color-muted: #282828;
-  --color-border: #181818;
-
-  --color-text-primary: #eeeeee;
-  --color-text-secondary: #bcbcbc;
-  --color-text-dim: #808080;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-body {
-  background-color: var(--color-background);
-  color: var(--color-text-primary);
-  font-family: "Inter", "Segoe UI", sans-serif;
-  font-size: 11px;
-  user-select: none;
+@layer base {
+  html { color-scheme: dark; }
+  body {
+    @apply bg-ground font-sans text-[14px] leading-normal text-ink antialiased;
+    font-feature-settings: "cv11", "ss03";
+  }
+  button, a, input, label { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), label:has(input) { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--color-brand) 40%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
+/* A native range input keeps keyboard and screen reader support for free. */
+.slider {
+  --fill: 0%;
+  @apply h-6 w-full cursor-pointer appearance-none bg-transparent;
+  touch-action: pan-y;
 }
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #232323;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #3d3d3d;
-  border: 1px solid var(--color-border);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #4d4d4d;
-}
-
-input[type="range"] {
-  appearance: none;
-  background: var(--color-muted);
-  height: 18px;
-  border-radius: 3px;
-  border: 1px solid var(--color-border);
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 12px;
-  height: 16px;
-  background: #666;
-  border: 1px solid #111;
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
   border-radius: 2px;
-  cursor: ew-resize;
+  background: linear-gradient(to right, var(--color-brand) var(--fill), var(--color-line) var(--fill));
 }
+.slider::-moz-range-track { height: 4px; border-radius: 2px; background: var(--color-line); }
+.slider::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--color-brand); }
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  transition: transform 120ms var(--ease-out);
+}
+.slider::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--color-ink); }
+.slider:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.slider:active::-webkit-slider-thumb { transform: scale(1.25); }
 
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.draw { stroke-dasharray: 1; animation: draw 1.6s var(--ease-out) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

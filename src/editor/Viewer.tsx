@@ -1,0 +1,534 @@
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { CameraControls } from "@react-three/drei/core/CameraControls.js";
+import type CameraControlsImpl from "camera-controls";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import type { TerrainResult } from "@/engine/protocol";
+import { type ModelSettings, RAISE } from "@/engine/settings";
+import { routeColors, terrainColors, themeById, toLinear } from "@/engine/themes";
+import { contourInterval } from "@/engine/export/vector";
+import { FEATURE_KEYS, type LayerGeometry } from "@/engine/types";
+import { indexAt, modelHull, pick, pointAt, surfaceDistance } from "./ground";
+import { type PartMaterial, partMaterial, uniforms } from "./materials";
+import { FOV, flyover, frame, type Shot, type ViewName, VIEWS } from "./shots";
+import { useEditor } from "./store";
+
+/** Imperative handle for toolbars, shortcuts and exports. */
+export const stage: {
+  scene: THREE.Scene | null;
+  camera: THREE.Camera | null;
+  view: (name: ViewName) => void;
+  /** Settle animations, run `fn` against the finished model, restore. */
+  capture: <T>(fn: (scene: THREE.Scene) => Promise<T>) => Promise<T>;
+  /** One frame from another camera, painted straight onto `to`. */
+  snapshot: (shot: (aspect: number) => Shot, to: (canvas: HTMLCanvasElement) => void) => void;
+  /** Draw only the first `fraction` of the route. */
+  reveal: (fraction: number) => void;
+} = {
+  scene: null, camera: null, view: () => {}, snapshot: () => {}, capture: () => Promise.reject(new Error("The preview is not ready.")), reveal: () => {},
+};
+
+const eye = new THREE.Vector3(), aim = new THREE.Vector3();
+
+/** Zooming and orbiting stop just above the ground instead of passing through. */
+function keepOutside(c: CameraControlsImpl | null, t: TerrainResult | null, s: ModelSettings) {
+  if (!c || !t) return;
+  c.getTarget(aim);
+  const d = c.getPosition(eye).distanceTo(aim);
+  const min = Math.max(t.size * 0.15, surfaceDistance(t, s, aim, eye.sub(aim).divideScalar(d || 1)) + t.size * 0.14);
+  c.minDistance = min;
+  if (d < min - 0.01) void c.dollyTo(min, true);
+}
+
+export const PLAY_SECONDS = 24;
+const linear = (c: Float32Array) => c.map(toLinear);
+
+export default function Viewer() {
+  return (
+    <Canvas
+      frameloop="demand"
+      shadows="soft"
+      dpr={[1, 2]}
+      camera={{ fov: FOV, near: 2, far: 6000, position: [300, 400, 520] }}
+      gl={{ antialias: true, alpha: true, powerPreference: "high-performance", toneMapping: THREE.NeutralToneMapping }}
+      style={{ touchAction: "none" }}
+      aria-label="3D preview of the model"
+    >
+      <Lights />
+      <Model />
+      <Marker />
+      <Rig />
+    </Canvas>
+  );
+}
+
+function useGeometry(layer: LayerGeometry | null | undefined) {
+  const geometry = useMemo(() => {
+    if (!layer?.index.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(layer.position, 3));
+    g.setAttribute("offset", new THREE.BufferAttribute(layer.offset, 1));
+    g.setIndex(new THREE.BufferAttribute(layer.index, 1));
+    return g;
+  }, [layer]);
+  useEffect(() => () => geometry?.dispose(), [geometry]);
+  return geometry;
+}
+
+function useMaterial(options?: Parameters<typeof partMaterial>[0]) {
+  // biome-ignore lint: options are static per call site
+  const m = useMemo(() => partMaterial(options), []);
+  useEffect(() => () => {
+    m.surface.dispose();
+    m.depth.dispose();
+  }, [m]);
+  return m;
+}
+
+function Part({ layer, color, raise = 1, name }: { layer?: LayerGeometry | null; color: string; raise?: number; name: string }) {
+  const geometry = useGeometry(layer);
+  const material = useMaterial();
+  useSync(material, color, raise, [geometry]);
+  if (!geometry) return null;
+  return <Mesh geometry={geometry} material={material} name={name} />;
+}
+
+function Mesh({ geometry, material, name, innerRef }: {
+  geometry: THREE.BufferGeometry; material: PartMaterial; name: string; innerRef?: React.Ref<THREE.Mesh>;
+}) {
+  return (
+    <mesh
+      ref={innerRef} name={name} geometry={geometry} material={material.surface} customDepthMaterial={material.depth}
+      castShadow receiveShadow frustumCulled={false} dispose={null}
+    />
+  );
+}
+
+function useSync(m: PartMaterial, color: string, raise: number, deps: unknown[]) {
+  const refresh = useRefresh();
+  useLayoutEffect(() => {
+    m.surface.color.set(color);
+    m.raise.value = raise;
+    refresh();
+  }, [m, color, raise, refresh, ...deps]);
+}
+
+/** Redraw, including the shadow map, which is otherwise left untouched. */
+function useRefresh() {
+  const gl = useThree((s) => s.gl), invalidate = useThree((s) => s.invalidate);
+  return useMemo(() => () => {
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [gl, invalidate]);
+}
+
+function Model() {
+  const { terrain, route, features, text, settings: s } = useEditor();
+  const theme = themeById(s.theme);
+  const routeColor = s.routeColor ?? theme.route;
+  return (
+    <group>
+      <Terrain />
+      {FEATURE_KEYS.map((k) => (
+        <Part key={k} name={k} layer={s.layers[k] ? features?.layers[k] : null} color={theme.layers[k]}
+          raise={k === "buildings" ? s.buildingScale : RAISE[k]} />
+      ))}
+      <Route />
+      <Part name="pins" layer={route?.pins} color={routeColor} raise={s.routeHeight + 0.8} />
+      <Part name="plate" layer={text?.plate} color={theme.plate} />
+      <Part name="title" layer={text?.plateText} color={theme.text} raise={0.9} />
+      <Part name="labels" layer={text?.labels} color={theme.text} raise={1.4} />
+      {terrain && (
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.05} receiveShadow name="floor" dispose={null}>
+          <planeGeometry args={[terrain.size * 6, terrain.size * 6]} />
+          <shadowMaterial opacity={theme.light ? 0.22 : 0.5} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+function Terrain() {
+  const terrain = useEditor((s) => s.terrain);
+  const themeId = useEditor((s) => s.settings.theme);
+  const contours = useEditor((s) => s.settings.contours);
+  const theme = themeById(themeId);
+  const whole = useGeometry(terrain?.layer);
+  const top = useMaterial({ smooth: true, vertexColors: true, contours: true });
+  const walls = useMaterial();
+  const refresh = useRefresh();
+
+  // Two draw ranges over one set of buffers: smooth top, flat-shaded walls.
+  const [surface, sides] = useMemo(() => {
+    if (!whole || !terrain) return [null, null];
+    const a = new THREE.BufferGeometry(), b = new THREE.BufferGeometry();
+    for (const g of [a, b]) {
+      g.setAttribute("position", whole.getAttribute("position"));
+      g.setAttribute("offset", whole.getAttribute("offset"));
+      g.setIndex(whole.index);
+    }
+    a.setAttribute("normal", new THREE.BufferAttribute(terrain.normal, 3));
+    a.setDrawRange(0, terrain.topCount);
+    b.setDrawRange(terrain.topCount, Infinity);
+    return [a, b];
+  }, [whole, terrain]);
+
+  useLayoutEffect(() => {
+    if (!surface || !terrain) return;
+    surface.setAttribute("color", new THREE.BufferAttribute(
+      linear(terrainColors(theme, terrain.layer.position, terrain.normal, terrain.maxGround)), 3));
+    refresh();
+  }, [surface, terrain, theme, refresh]);
+  useLayoutEffect(() => {
+    const range = terrain ? terrain.maxGround / terrain.scale : 0;
+    uniforms.uContour.value = contours && terrain ? contourInterval(range) * terrain.scale : 0;
+    uniforms.uContourInk.value.set(theme.light ? "#1a1510" : theme.ramp[theme.ramp.length - 1]);
+    refresh();
+  }, [contours, terrain, theme, refresh]);
+  useSync(walls, theme.side, 1, [sides]);
+
+  if (!surface || !sides) return null;
+  return (
+    <>
+      <Mesh name="terrain" geometry={surface} material={top} />
+      <Mesh name="walls" geometry={sides} material={walls} />
+    </>
+  );
+}
+
+function Route() {
+  const route = useEditor((s) => s.route), terrain = useEditor((s) => s.terrain), track = useEditor((s) => s.track);
+  const s = useEditor((x) => x.settings);
+  const geometry = useGeometry(route?.layer);
+  const material = useMaterial({ vertexColors: true });
+  const refresh = useRefresh();
+  const solid = s.routeColor ?? themeById(s.theme).route;
+
+  useLayoutEffect(() => {
+    if (!geometry || !route || !terrain || !track) return;
+    geometry.setAttribute("color", new THREE.BufferAttribute(
+      linear(routeColors(s.routeColorMode, solid, terrain.series, track.hr, route.src, null)), 3));
+    refresh();
+  }, [geometry, route, terrain, track, s.routeColorMode, solid, refresh]);
+  useSync(material, "#ffffff", s.routeHeight, [geometry]);
+
+  useLayoutEffect(() => {
+    const show = (fraction: number) => {
+      if (!geometry || !route || !terrain) return;
+      if (fraction >= 1) return geometry.setDrawRange(0, Infinity);
+      const at = indexAt(terrain.series.dist, fraction);
+      let lo = 0, hi = route.src.length - 1;
+      while (lo < hi) {
+        const m = (lo + hi + 1) >> 1;
+        if (route.src[m] <= at) lo = m;
+        else hi = m - 1;
+      }
+      geometry.setDrawRange(0, route.reveal[lo]);
+    };
+    stage.reveal = show;
+    show(1);
+    return () => {
+      stage.reveal = () => {};
+    };
+  }, [geometry, route, terrain]);
+
+  return geometry && <Mesh name="route" geometry={geometry} material={material} />;
+}
+
+function Marker() {
+  const ref = useRef<THREE.Group>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const color = useEditor((s) => s.settings.routeColor ?? themeById(s.settings.theme).route);
+  const size = useEditor((s) => s.settings.routeWidth);
+  // Cursor moves every frame, so bypass React.
+  useEffect(() => useEditor.subscribe((s, p) => {
+    if (s.cursor === p.cursor && s.settings === p.settings && s.terrain === p.terrain) return;
+    const g = ref.current;
+    if (!g) return;
+    g.visible = s.cursor !== null && !!s.terrain;
+    if (s.cursor !== null && s.terrain) g.position.copy(pointAt(s.terrain, s.settings, s.cursor));
+    invalidate();
+  }), [invalidate]);
+  return (
+    <group ref={ref} visible={false} name="marker">
+      <mesh position-y={size * 0.9}>
+        <sphereGeometry args={[size * 1.15, 32, 24]} />
+        <meshStandardMaterial color="#ffffff" emissive={color} emissiveIntensity={0.35} roughness={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
+function Lights() {
+  const size = useEditor((s) => s.terrain?.size ?? 150);
+  const light = useRef<THREE.DirectionalLight>(null);
+  const refresh = useRefresh();
+  useLayoutEffect(() => {
+    const l = light.current!;
+    const c = l.shadow.camera, r = size * 0.85;
+    c.left = c.bottom = -r;
+    c.right = c.top = r;
+    c.near = size * 0.5;
+    c.far = size * 5;
+    c.updateProjectionMatrix();
+    refresh();
+  }, [size, refresh]);
+  return (
+    <>
+      <hemisphereLight args={["#ffffff", "#b3a598", 1.9]} />
+      {/* Key light from the left: relief reads as relief from every default view. */}
+      <directionalLight
+        ref={light} castShadow intensity={3.1} color="#fff1de" position={[-size * 1.45, size * 1.35, size * 0.3]}
+        shadow-mapSize={[2048, 2048]} shadow-radius={5} shadow-normalBias={0.35} shadow-bias={-0.0004}
+      />
+      <directionalLight intensity={0.9} color="#dbe7ff" position={[size * 0.9, size * 0.5, size * 1.5]} />
+    </>
+  );
+}
+
+function Rig() {
+  const controls = useRef<CameraControlsImpl>(null);
+  const { scene, camera, gl, invalidate, size } = useThree();
+  const refresh = useRefresh();
+  const framed = useRef<string | null>(null);
+
+  const aspect = size.width / Math.max(size.height, 1);
+  const go = useMemo(() => (name: ViewName, smooth = true) => {
+    const { terrain, settings } = useEditor.getState();
+    if (!terrain) return;
+    const { position: p, target: q } = frame(modelHull(terrain, settings), VIEWS[name], aspect, aspect < 0.8 ? 0.06 : 0.14);
+    void controls.current?.setLookAt(p.x, p.y, p.z, q.x, q.y, q.z, smooth);
+    invalidate();
+  }, [aspect, invalidate]);
+
+  useEffect(() => {
+    stage.scene = scene;
+    stage.camera = camera;
+    stage.view = (n) => {
+      useEditor.getState().set({ playing: false });
+      go(n);
+    };
+    return () => {
+      stage.scene = stage.camera = null;
+    };
+  }, [scene, camera, go]);
+
+  useEffect(() => {
+    const settle = () => {
+      const { settings } = useEditor.getState();
+      uniforms.uBase.value = settings.base;
+      uniforms.uVertical.value = settings.verticalScale;
+    };
+    // Shares the live renderer, whose shaders and buffers are already warm. Both
+    // draws happen before the browser paints, so nothing flickers.
+    stage.snapshot = (shot, to) => {
+      const marker = scene.getObjectByName("marker"), seen = marker?.visible;
+      const { width, height } = gl.domElement, cam = new THREE.PerspectiveCamera(FOV, width / height, 2, 6000);
+      const { position, target } = shot(width / height);
+      cam.position.copy(position);
+      cam.lookAt(target);
+      if (marker) marker.visible = false;
+      gl.render(scene, cam);
+      to(gl.domElement);
+      if (marker) marker.visible = !!seen;
+      gl.render(scene, camera);
+    };
+    stage.capture = async (fn) => {
+      const marker = scene.getObjectByName("marker");
+      const seen = marker?.visible;
+      if (marker) marker.visible = false;
+      settle();
+      stage.reveal(1);
+      try {
+        return await fn(scene);
+      } finally {
+        if (marker) marker.visible = !!seen;
+        stage.reveal(1);
+        refresh();
+      }
+    };
+  }, [gl, scene, camera, refresh]);
+
+  // First appearance of a route, or a change of size or outline: reframe.
+  const frameKey = useEditor((s) => s.terrain && `${s.project?.id}/${s.terrain.size}/${s.terrain.region.shape}/${s.settings.plate}`);
+  useEffect(() => {
+    if (!frameKey) return;
+    const first = framed.current?.split("/")[0] !== frameKey.split("/")[0];
+    if (first) uniforms.uVertical.value = 0;
+    go("hero", !first);
+    framed.current = frameKey;
+    const c = controls.current, t = useEditor.getState().terrain;
+    if (c && t) {
+      c.maxDistance = t.size * 8;
+    }
+    refresh();
+    // biome-ignore lint: not on `go`, which changes with the window size
+  }, [frameKey, refresh]);
+
+  // Wake the loop whenever something that moves has changed.
+  useEffect(() => useEditor.subscribe((s, p) => {
+    if (s.settings !== p.settings || s.playing !== p.playing) invalidate();
+    if (p.playing && !s.playing) stage.reveal(1);
+  }), [invalidate]);
+
+  useFrame((_, dt) => {
+    const st = useEditor.getState();
+    const step = Math.min(dt, 0.05);
+    // Glide to new slider values instead of snapping.
+    let moving = false;
+    for (const [u, goal] of [[uniforms.uBase, st.settings.base], [uniforms.uVertical, st.settings.verticalScale]] as const) {
+      if (u.value === goal) continue;
+      u.value = Math.abs(u.value - goal) < 0.002 ? goal : THREE.MathUtils.damp(u.value, goal, 11, step);
+      moving = true;
+    }
+    if (!st.playing) keepOutside(controls.current, st.terrain, st.settings);
+    if (moving) {
+      gl.shadowMap.needsUpdate = true;
+      invalidate();
+    }
+    if (st.playing && st.terrain) {
+      const next = (st.cursor ?? 0) + step / PLAY_SECONDS;
+      if (next >= 1) {
+        st.set({ playing: false, cursor: null });
+        go("hero");
+      } else {
+        st.set({ cursor: next });
+        stage.reveal(next);
+        const { position: p, target: q } = flyover(st.terrain, st.settings, next, aspect);
+        void controls.current?.setLookAt(p.x, p.y, p.z, q.x, q.y, q.z, true);
+      }
+      invalidate();
+    }
+  });
+
+  usePointer(controls);
+
+  return (
+    <CameraControls
+      ref={controls as never} makeDefault smoothTime={0.28} draggingSmoothTime={0.09} dollySpeed={0.6}
+      maxPolarAngle={Math.PI / 2 - 0.02}
+    />
+  );
+}
+
+/** Hovering the route, placing text and dragging labels. */
+function usePointer(controls: React.RefObject<CameraControlsImpl | null>) {
+  const { gl, camera } = useThree();
+  useEffect(() => {
+    const el = gl.domElement;
+    const caster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    let drag: { id: string; du: number; dv: number } | null = null;
+    let queued: PointerEvent | null = null, down: { x: number; y: number } | null = null;
+    let hovering = false;
+
+    const hit = (e: PointerEvent) => {
+      const { terrain, settings } = useEditor.getState();
+      if (!terrain) return null;
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+      caster.setFromCamera(ndc, camera);
+      return pick(terrain, settings, caster.ray);
+    };
+    const labelAt = (p: THREE.Vector3) => {
+      const { terrain, settings } = useEditor.getState();
+      return settings.labels.find((l) => {
+        const a = (l.rotation * Math.PI) / 180;
+        const dx = p.x - l.u * terrain!.size, dz = p.z - l.v * terrain!.size;
+        const along = dx * Math.cos(a) - dz * Math.sin(a), across = dx * Math.sin(a) + dz * Math.cos(a);
+        return Math.abs(along) < l.text.length * l.size * 0.36 + 1 && Math.abs(across) < l.size * 0.8;
+      });
+    };
+    const hover = () => {
+      const e = queued;
+      queued = null;
+      if (!e) return;
+      const st = useEditor.getState();
+      const p = hit(e);
+      if (drag) {
+        if (p && st.terrain) {
+          const { id, du, dv } = drag, size = st.terrain.size;
+          st.update({ labels: st.settings.labels.map((l) => (l.id === id ? { ...l, u: p.x / size + du, v: p.z / size + dv } : l)) });
+        }
+        return;
+      }
+      el.style.cursor = st.placing ? "crosshair" : p && labelAt(p) ? "grab" : "";
+      if (st.playing || st.placing || !st.terrain) return;
+      let best = st.settings.routeWidth * 2 + 1, at = -1;
+      if (p) {
+        const r = st.terrain.route;
+        for (let i = 0; i < r.length; i += 2) {
+          const d = Math.hypot(r[i] - p.x, r[i + 1] - p.z);
+          if (d < best) {
+            best = d;
+            at = i / 2;
+          }
+        }
+      }
+      if (at >= 0) {
+        const { dist } = st.terrain.series;
+        st.set({ cursor: dist[at] / dist[dist.length - 1] });
+        hovering = true;
+      } else if (hovering) {
+        st.set({ cursor: null });
+        hovering = false;
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (e.buttons && !drag) return;
+      if (!queued) requestAnimationFrame(hover);
+      queued = e;
+    };
+    const press = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+      const st = useEditor.getState();
+      if (e.button !== 0 || st.placing) return;
+      const p = hit(e), label = p && labelAt(p);
+      if (label && p) {
+        drag = { id: label.id, du: label.u - p.x / st.terrain!.size, dv: label.v - p.z / st.terrain!.size };
+        st.set({ activeLabel: label.id, tab: "text" });
+        if (controls.current) controls.current.enabled = false;
+        el.setPointerCapture(e.pointerId);
+        el.style.cursor = "grabbing";
+      }
+    };
+    const release = (e: PointerEvent) => {
+      if (drag) {
+        drag = null;
+        if (controls.current) controls.current.enabled = true;
+        el.style.cursor = "";
+        return;
+      }
+      const st = useEditor.getState();
+      // A click, not the end of an orbit.
+      if (!st.placing || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+      const p = hit(e);
+      if (!p || !st.terrain) return;
+      const id = Math.random().toString(36).slice(2, 10);
+      st.update({
+        labels: [...st.settings.labels, {
+          id, text: st.placing, u: p.x / st.terrain.size, v: p.z / st.terrain.size, size: Math.round(st.terrain.size * 0.045), rotation: 0,
+        }],
+      });
+      st.set({ placing: null, activeLabel: id });
+    };
+    const leave = () => {
+      if (hovering) useEditor.getState().set({ cursor: null });
+      hovering = false;
+    };
+    // Capture phase: claim a label before the orbit controls see the press.
+    el.addEventListener("pointerdown", press, true);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("pointerleave", leave);
+    return () => {
+      el.removeEventListener("pointerdown", press, true);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", release);
+      el.removeEventListener("pointercancel", release);
+      el.removeEventListener("pointerleave", leave);
+    };
+  }, [gl, camera, controls]);
+}
+

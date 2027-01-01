@@ -110,7 +110,7 @@ services:
       - app-network
     restart: unless-stopped
 
-  # 6. Frontend (Production Only)
+  # 6. Frontend. Needs none of the services above: docker compose up --build frontend
   frontend:
     build:
       context: .
@@ -119,9 +119,6 @@ services:
     profiles: ["prod"]
     ports:
       - "3000:80"
-    depends_on:
-      geometry-engine:
-        condition: service_started
     networks:
       - app-network
     restart: unless-stopped

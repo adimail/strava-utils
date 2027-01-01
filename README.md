@@ -1,122 +1,68 @@
-# StravaMap3D - 3D GPX Track Visualizer
+# Topographer
 
-A full-stack application to visualize your GPX tracks from services like Strava in an interactive 3D terrain model, complete with map data and STL export for 3D printing.
+Turn a ride, run or hike into a 3D model of the land you crossed. Print it, share it or animate it.
 
+Drop in a GPX, TCX, FIT, KML or GeoJSON file. The app fetches elevation and map data for the area and builds the model in your browser. There is no server to run, no account and no data to download first.
 
+## Run it
 
-## Features
-
-- **GPX Parsing**: Upload `.gpx` files to visualize your activities.
-- **3D Terrain Generation**: Procedurally generates a 3D mesh from real-world elevation data (SRTM).
-- **Vector Map Tiles**: Overlays roads, water, and buildings from OpenStreetMap data.
-- **Interactive Viewer**: Pan, zoom, and rotate the 3D model with smooth camera controls.
-- **STL Export**: Download your personalized 3D terrain model for 3D printing.
-
-## Tech Stack
-
--   **Frontend**: React, Three.js (with React Three Fiber), Zustand, Rsbuild
--   **Backend Services**:
-    -   **Elevation API**: OpenTopoData (Python/Flask)
-    -   **Vector Tiles**: Tegola (Go)
-    -   **Database**: PostGIS / PostgreSQL
--   **DevOps**: Docker, Docker Compose, Nginx, Makefile
-
-## Getting Started
-
-This project is managed with Docker and a `Makefile` to simplify setup and execution.
-
-### 1. Prerequisites
-
--   [Docker](https://docs.docker.com/get-docker/) & Docker Compose
--   [Bun](https://bun.sh/docs/installation)
-
-### 2. Clone the Repository
-
-Clone the project and its submodule (`opentopodata`).
-
-```bash
-git clone --recurse-submodules https://github.com/adimail/strava-utils.git
-cd strava-utils
-```
-
-### 3. Initial Setup
-
-Run the `setup` command to create the necessary data directories.
-
-```bash
-make setup
-```
-
-### 4. Add Data Files
-
-This is a required manual step. You need to provide the elevation and map data.
-
--   **Elevation Data (`.hgt`)**:
-    -   Download SRTM 30-meter resolution data from a source like [dwtkns.com/srtm30m](https://dwtkns.com/srtm30m/).
-    -   Place the `.hgt` files into the `opentopodata/data/` directory.
-
--   **Map Data (`.osm.pbf`)**:
-    -   Download an OpenStreetMap extract in `.osm.pbf` format from [Geofabrik](https://download.geofabrik.de/).
-    -   Place the `.osm.pbf` file(s) into the `data/osm/` directory.
-
-### 5. Install Dependencies
-
-Install the frontend Node.js dependencies using Bun.
+You need [Bun](https://bun.sh/docs/installation).
 
 ```bash
 bun install
+bun run dev        # http://localhost:3000
 ```
 
-### 6. Run Preflight Check
+| Command | What it does |
+| --- | --- |
+| `bun run build` | Production build in `dist/`, ready for any static host |
+| `bun run preview` | Serve that build locally |
+| `bun run test` | Engine tests |
+| `bun run typecheck` | TypeScript |
+| `bun run docker:web` | The app in nginx on port 3000 |
 
-Verify that all requirements, data files, and configurations are correctly set up.
+## Exports
+
+| Group | Formats |
+| --- | --- |
+| 3D print | 3MF with one coloured part per layer, STL, zip of aligned STL parts |
+| Images | Poster, story, square, 4K wallpaper, transparent cut-out |
+| Video | Route flyover (16:9 and 9:16), turntable loop |
+| 3D software | GLB, OBJ, PLY, 16-bit heightmap |
+| Laser and vector | Contour, route line and elevation profile SVG |
+| Route data | GPX, GeoJSON, KML, CSV |
+
+Models are in millimetres, watertight and flat on the bed.
+
+## Shortcuts
+
+`Space` plays the flyover, `1` to `4` change the view, `E` opens exports, `F` goes full screen, and `Ctrl`/`⌘` `Z` undoes.
+
+## How it works
+
+| Folder | Role |
+| --- | --- |
+| `src/engine` | Parsing, elevation, map features, meshing and exporters. No DOM; runs in a web worker |
+| `src/editor` | Viewer, panels, image and video capture |
+| `src/library` | Home and about pages |
+| `src/app` | Storage, import, formatting |
+
+One model coordinate is one millimetre of the finished print. Height, base and raise are applied in the vertex shader, so those sliders need no rebuild. Exports apply the same formula on the CPU, in `bakeHeight`.
+
+## Data and privacy
+
+Activities are stored in the browser (IndexedDB) and never uploaded. Elevation and map tiles are fetched for the area around the route, so the tile hosts can see which region is being viewed.
+
+- Elevation: [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), by Mapzen
+- Map: [OpenStreetMap](https://www.openstreetmap.org/copyright) through [OpenFreeMap](https://openfreemap.org)
+
+To use your own tiles, set these before building:
 
 ```bash
-make preflight
+PUBLIC_TERRAIN_TILES_URL=https://example.com/terrarium/{z}/{x}/{y}.png
+PUBLIC_VECTOR_TILES_URL=http://localhost:8080/maps/maharashtra/{z}/{x}/{y}.pbf
 ```
 
-### 7. Launch the Application
+## The self-hosted services
 
-You can run the project in two modes:
-
-#### Development Mode (Recommended)
-
-This mode runs backend services in Docker and the frontend locally with hot-reloading.
-
-```bash
-# 1. Start all backend services
-make dev
-
-# 2. Wait for services to start, then import your OSM data
-#    This only needs to be done once.
-make import-osm
-
-# 3. In a NEW terminal, start the frontend development server
-bun run dev
-```
-
-The application will be available at `http://localhost:3000`.
-
-#### Production Mode
-
-This mode builds the optimized frontend and runs all services, including the UI, inside Docker containers.
-
-```bash
-# 1. Build and start all services
-make prod
-
-# 2. Import OSM data (if you haven't already)
-make import-osm
-```
-
-The application will be available at `http://localhost:3000`.
-
-## Available Commands
-
-This project uses a `Makefile` to provide simple commands for common operations like starting, stopping, and cleaning the environment.
-
-**Run `make help` to see a full list of available commands and their descriptions.**
-
-```bash
-make help
-```
+The Go geometry engine (`strava-utils-backend`), Tegola (`services/tile-server`), OpenTopoData and their `make` commands are still in the repository. The app no longer needs any of them. Run `make help` for what each command does.
