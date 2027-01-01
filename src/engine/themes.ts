@@ -20,6 +20,20 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
+    id: "ink", name: "Ink",
+    ramp: ["#6a6a6a", "#8c8c8c", "#b0b0b0", "#d8d8d8", "#ffffff"],
+    side: "#4c4c4c", route: "#ff9a5f", text: "#ffffff", plate: "#4c4c4c",
+    layers: { water: "#262626", greenery: "#7d7d7d", roads: "#dedede", buildings: "#ffffff" },
+    background: ["#151515", "#0a0a0a"], light: false,
+  },
+  {
+    id: "paper", name: "Paper",
+    ramp: ["#c9c9c6", "#dcdcd9", "#ededeb", "#ffffff"],
+    side: "#bdbdb9", route: "#e8501f", text: "#1a1a1a", plate: "#d4d4d0",
+    layers: { water: "#8f9796", greenery: "#b3b7ae", roads: "#6f6f6c", buildings: "#8a8a86" },
+    background: ["#f1f1ee", "#e2e2de"], light: true,
+  },
+  {
     id: "ember", name: "Ember",
     ramp: ["#4a3f37", "#66523f", "#8c6c50", "#b48d68", "#e3c39a"],
     side: "#3a312b", route: "#ffa412", text: "#ffd58a", plate: "#3a312b",

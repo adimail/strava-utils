@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { duration, km, metres, type Units } from "@/app/format";
 import { type Theme, themeById } from "@/engine/themes";
 import { modelHull } from "./ground";
+import { uniforms } from "./materials";
 import { FOV, flyover, frame, type Shot, turntable } from "./shots";
 import { useEditor } from "./store";
 import { stage } from "./Viewer";
@@ -35,7 +36,11 @@ function studio(width: number, height: number) {
       // Slide the picture up to leave room for the caption.
       if (rise) camera.setViewOffset(width, height, 0, height * rise, width, height);
       camera.updateProjectionMatrix();
+      // Same line weight relative to the picture, whatever its resolution.
+      const line = uniforms.uLine.value;
+      uniforms.uLine.value = (Math.sqrt(width * height) / 1900) * gl.getPixelRatio();
       gl.render(scene, camera);
+      uniforms.uLine.value = line;
     },
     dispose() {
       gl.dispose();
@@ -52,7 +57,7 @@ function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number, theme: Th
   ctx.fillRect(0, 0, w, h);
 }
 
-const FONT = `"Inter Variable", Inter, system-ui, sans-serif`;
+const FONT = `"Host Grotesk Variable", system-ui, sans-serif`;
 
 function caption(ctx: CanvasRenderingContext2D, w: number, h: number, theme: Theme, units: Units) {
   const { project, terrain } = useEditor.getState();
@@ -62,10 +67,10 @@ function caption(ctx: CanvasRenderingContext2D, w: number, h: number, theme: The
   ctx.fillStyle = ink;
   ctx.textBaseline = "alphabetic";
   let size = 7 * u;
-  ctx.font = `700 ${size}px ${FONT}`;
+  ctx.font = `600 ${size}px ${FONT}`;
   const fits = (w * 0.86) / ctx.measureText(project.name).width;
   size *= Math.min(1, fits);
-  ctx.font = `700 ${size}px ${FONT}`;
+  ctx.font = `600 ${size}px ${FONT}`;
   ctx.letterSpacing = `${-size * 0.025}px`;
   ctx.fillText(project.name, x, h - 15.5 * u);
   const items: [string, string][] = [
@@ -100,7 +105,7 @@ function currentShot(aspect: number, margin: number): Shot {
 export function renderImage(spec: ImageSpec, units: Units, type = "image/png"): Promise<Blob> {
   const { width: w, height: h } = spec;
   return stage.capture(async (scene) => {
-    await document.fonts.load(`700 40px ${FONT}`).catch(() => {});
+    await document.fonts.load(`600 40px ${FONT}`).catch(() => {});
     const theme = themeById(useEditor.getState().settings.theme);
     const s = studio(w, h);
     try {
@@ -110,12 +115,12 @@ export function renderImage(spec: ImageSpec, units: Units, type = "image/png"): 
       const ctx = out.getContext("2d")!;
       if (!spec.transparent) backdrop(ctx, w, h, theme);
       // The floor only exists to catch a shadow; drop it for cut-outs.
-      const floor = scene.getObjectByName("floor");
-      if (floor) floor.visible = !spec.transparent;
+      const ground = ["floor", "rings"].map((n) => scene.getObjectByName(n));
+      for (const g of ground) if (g) g.visible = !spec.transparent;
       try {
         s.draw(scene, currentShot(w / h, spec.caption ? (w > h ? 0.3 : 0.1) : 0.07), spec.caption ? 0.07 : 0);
       } finally {
-        if (floor) floor.visible = true;
+        for (const g of ground) if (g) g.visible = true;
       }
       ctx.drawImage(s.canvas, 0, 0, w, h);
       if (spec.caption) caption(ctx, w, h, theme, units);
@@ -163,7 +168,7 @@ export async function renderVideo(
   const mp4 = await canEncodeVideo("avc", { width, height });
   const codec = mp4 ? "avc" : (await canEncodeVideo("vp9", { width, height })) ? "vp9" : "vp8";
   return stage.capture(async (scene) => {
-    await document.fonts.load(`700 40px ${FONT}`).catch(() => {});
+    await document.fonts.load(`600 40px ${FONT}`).catch(() => {});
     const { terrain, settings } = useEditor.getState();
     if (!terrain) throw new Error("The model is not ready yet.");
     const theme = themeById(settings.theme);

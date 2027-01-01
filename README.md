@@ -20,6 +20,10 @@ bun run dev        # http://localhost:3000
 | `bun run test` | Engine tests |
 | `bun run typecheck` | TypeScript |
 
+## Deploy
+
+Every push to `master` builds the app and publishes it to GitHub Pages. In the repository settings, set **Pages > Source** to **GitHub Actions** once. To host it under a sub-path elsewhere, build with `BASE_PATH=/your/path`.
+
 ## Exports
 
 | Group | Formats |

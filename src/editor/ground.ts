@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Units } from "@/app/format";
 import { shapeOutline } from "@/engine/geo";
 import { groundSampler, plateSize } from "@/engine/model";
 import type { TerrainResult } from "@/engine/protocol";
@@ -103,4 +104,14 @@ export function pointAt(t: TerrainResult, s: ModelSettings, fraction: number): T
   const x = t.route[i * 2] * (1 - a) + t.route[j * 2] * a;
   const z = t.route[i * 2 + 1] * (1 - a) + t.route[j * 2 + 1] * a;
   return new THREE.Vector3(x, surfaceAt(t, s)(x, z) + s.routeHeight, z);
+}
+
+const KM = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+
+/** Spacing of the floor rings: the round distance that suits the model. */
+export function ringStep(t: TerrainResult, units: Units): { mm: number; label: string } {
+  const unit = units === "metric" ? 1000 : 1609.344;
+  const fits = (d: number) => Math.abs(Math.log((d * unit * t.scale) / (t.size * 0.3)));
+  const d = KM.reduce((a, b) => (fits(b) < fits(a) ? b : a));
+  return { mm: d * unit * t.scale, label: `${d} ${units === "metric" ? "km" : "mi"}` };
 }

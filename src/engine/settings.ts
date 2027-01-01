@@ -35,6 +35,8 @@ export interface ModelSettings {
   buildingScale: number;
   // Looks.
   theme: string;
+  /** Distance rings on the floor around the model. */
+  rings: boolean;
   routeColor: string | null;
   routeColorMode: RouteColorMode;
   contours: boolean;
@@ -64,7 +66,8 @@ export const DEFAULT_SETTINGS: ModelSettings = {
   routeHeight: 1,
   layers: { water: true, greenery: true, roads: false, buildings: true },
   buildingScale: 1.5,
-  theme: "ember",
+  theme: "ink",
+  rings: true,
   routeColor: null,
   routeColorMode: "solid",
   contours: false,

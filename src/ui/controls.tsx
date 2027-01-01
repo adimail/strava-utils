@@ -8,9 +8,9 @@ export function Button({ variant = "secondary", className, ...props }: ButtonHTM
     <button
       type="button"
       className={cn(
-        "inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-3.5 text-[13px] font-medium transition-colors duration-150 disabled:opacity-40",
-        variant === "primary" && "bg-brand text-black hover:bg-brand-strong",
-        variant === "secondary" && "bg-raised text-ink hover:bg-hover",
+        "inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium transition-colors duration-150 disabled:opacity-40",
+        variant === "primary" && "bg-ink text-black hover:bg-white",
+        variant === "secondary" && "border border-line text-ink hover:border-faint hover:bg-raised",
         variant === "ghost" && "text-soft hover:bg-raised hover:text-ink",
         className,
       )}
@@ -24,8 +24,8 @@ export function IconButton({ label, className, active, ...props }: ButtonHTMLAtt
     <button
       type="button" aria-label={label} title={label} aria-pressed={active}
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-soft transition-colors duration-150 hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-35",
-        active && "bg-raised text-brand hover:text-brand", className,
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-soft transition-colors duration-150 hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-35",
+        active && "bg-raised text-ink", className,
       )}
       {...props}
     />
@@ -35,8 +35,8 @@ export function IconButton({ label, className, active, ...props }: ButtonHTMLAtt
 export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-t border-line px-5 py-5 first:border-t-0">
-      <div className="mb-3.5 flex min-h-6 items-center justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
+      <div className="mb-4 flex min-h-6 items-center justify-between gap-3">
+        <h2 className="text-[15px] font-medium text-ink">{title}</h2>
         {aside}
       </div>
       <div className="space-y-4">{children}</div>
@@ -76,7 +76,7 @@ export function Slider({ label, value, min, max, step, unit = "", reset, display
         <label htmlFor={id} className="text-soft">{label}</label>
         <span className="flex items-center gap-2">
           {aside}
-          <span className="flex items-baseline rounded-md bg-raised px-2 py-0.5 tabular-nums focus-within:ring-1 focus-within:ring-brand">
+          <span className="flex items-baseline border-b border-transparent px-0.5 py-0.5 tabular-nums hover:border-faint focus-within:border-brand">
             <input
               aria-label={`${label} value`} inputMode="decimal" value={draft ?? shown}
               style={{ width: `${Math.max(2, (draft ?? shown).length)}ch` }}
@@ -109,12 +109,12 @@ export function Segmented<T extends string | number>({ label, value, options, on
 }) {
   const name = useId();
   return (
-    <fieldset className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-raised p-1">
+    <fieldset className="grid auto-cols-fr grid-flow-col rounded-full border border-line p-[3px]">
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
         <label
           key={o.value} title={o.title}
-          className="flex min-h-8 items-center justify-center rounded-md px-1 text-center text-[13px] text-soft transition-colors duration-150 hover:text-ink has-checked:bg-ground has-checked:font-medium has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-brand"
+          className="flex min-h-8 items-center justify-center rounded-full px-1.5 text-center text-[13px] text-soft transition-colors duration-150 hover:text-ink has-checked:bg-ink has-checked:font-medium has-checked:text-black has-focus-visible:outline-2 has-focus-visible:outline-brand"
         >
           <input type="radio" name={name} className="sr-only" aria-label={o.title} checked={o.value === value} onChange={() => onChange(o.value)} />
           {o.label}
@@ -129,13 +129,13 @@ export function Switch({ label, hint, checked, disabled, onChange, swatch }: {
 }) {
   return (
     <label className={cn("flex items-center gap-3 text-[13px]", disabled && "pointer-events-none opacity-45")}>
-      {swatch && <span className="size-3 shrink-0 rounded-full" style={{ background: swatch }} />}
+      {swatch && <span className="size-3 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: swatch }} />}
       <span className="min-w-0 flex-1">
         <span className="block text-soft">{label}</span>
         {hint && <span className="block text-[12px] text-faint">{hint}</span>}
       </span>
       <input type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span className="relative h-5 w-9 shrink-0 rounded-full bg-line transition-colors duration-150 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-ink after:transition-transform after:duration-150 peer-checked:bg-brand peer-checked:after:translate-x-4 peer-checked:after:bg-black peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand" />
+      <span className="relative h-5 w-9 shrink-0 rounded-full border border-faint transition-colors duration-150 after:absolute after:top-[3px] after:left-[3px] after:size-3 after:rounded-full after:bg-soft after:transition-transform after:duration-150 peer-checked:border-ink peer-checked:bg-ink peer-checked:after:translate-x-4 peer-checked:after:bg-black peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand" />
     </label>
   );
 }
@@ -149,7 +149,7 @@ export function TextField({ label, value, placeholder, maxLength = 60, onCommit,
   return (
     <input
       aria-label={label} value={draft} placeholder={placeholder} maxLength={maxLength}
-      className={cn("h-9 w-full rounded-lg bg-raised px-3 text-[13px] text-ink outline-none placeholder:text-faint focus:ring-1 focus:ring-brand", className)}
+      className={cn("h-10 w-full rounded-none border-b border-line bg-transparent px-0.5 text-[13px] text-ink outline-none transition-colors placeholder:text-faint hover:border-faint focus:border-brand", className)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => draft !== value && onCommit(draft)}
       onKeyDown={(e) => {

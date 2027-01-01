@@ -7,6 +7,8 @@ export const uniforms = {
   /** Contour spacing in ground mm; 0 turns the lines off. */
   uContour: { value: 0 },
   uContourInk: { value: new THREE.Color(0x000000) },
+  /** Half the width of drawn lines, in device pixels. */
+  uLine: { value: 0.5 },
 };
 
 const HEAD = `
@@ -45,6 +47,23 @@ function patch<T extends THREE.Material>(material: T, raise: { value: number }, 
   material.customProgramCacheKey = () => `topo-${contours}`;
   return material;
 }
+
+/** Distance rings and north-south, east-west hairlines on the floor. */
+export const ringMaterial = () =>
+  new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uStep: { value: 50 }, uReach: { value: 300 }, uInk: { value: new THREE.Color() }, uLine: uniforms.uLine },
+    vertexShader: "varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `
+      varying vec2 vAt; uniform float uStep; uniform float uReach; uniform float uLine; uniform vec3 uInk;
+      void main() {
+        float d = length(vAt), r = d / uStep, weight = uLine;
+        float ring = (1.0 - smoothstep(weight - 0.5, weight + 0.5, abs(fract(r - 0.5) - 0.5) / fwidth(r))) * step(0.5, r);
+        vec2 a = 1.0 - smoothstep(vec2(weight - 0.5), vec2(weight + 0.5), abs(vAt) / fwidth(vAt));
+        float fade = 1.0 - smoothstep(uReach * 0.45, uReach, d);
+        gl_FragColor = vec4(uInk, max(ring, max(a.x, a.y)) * fade * 0.34);
+      }`,
+  });
 
 export interface PartMaterial {
   surface: THREE.MeshStandardMaterial;

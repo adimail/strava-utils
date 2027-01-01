@@ -5,6 +5,7 @@ import { loadProject, patchProject } from "@/app/projects";
 import { usePrefs } from "@/app/prefs";
 import { themeById } from "@/engine/themes";
 import { Button, IconButton } from "@/ui/controls";
+import { ringStep } from "./ground";
 import { Panel } from "./panels";
 import { retryTerrain, startPipeline } from "./pipeline";
 import { Profile } from "./Profile";
@@ -55,7 +56,7 @@ export function Editor({ id }: { id: string }) {
         <div>
           <h1 className="text-xl font-semibold">This route is not in this browser</h1>
           <p className="mt-2 mb-6 max-w-[44ch] text-soft">Routes are stored on the device that imported them. Import the file again to open it here.</p>
-          <Link to="/" className="inline-flex h-10 items-center rounded-lg bg-brand px-4 font-medium text-black hover:bg-brand-strong">Go to your routes</Link>
+          <Link to="/" className="inline-flex h-10 items-center rounded-full bg-ink px-5 font-medium text-black hover:bg-white">Go to your routes</Link>
         </div>
       </main>
     );
@@ -67,7 +68,7 @@ export function Editor({ id }: { id: string }) {
         {ready ? <Stage /> : <div className="flex-1" />}
         <Profile />
       </div>
-      {ready ? <Panel /> : <div className="bg-panel lg:w-[348px] lg:border-l lg:border-line" />}
+      {ready ? <Panel /> : <div className="bg-panel lg:w-[360px] lg:border-l lg:border-line" />}
     </div>
   );
 }
@@ -81,11 +82,11 @@ function TopBar() {
   useEffect(() => setName(project?.name ?? ""), [project?.name]);
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-2">
-      <Link to="/" aria-label="Your routes" title="Your routes" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-soft transition-colors hover:bg-raised hover:text-ink"><ArrowLeft size={18} /></Link>
+      <Link to="/" aria-label="Your routes" title="Your routes" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-soft transition-colors hover:bg-raised hover:text-ink"><ArrowLeft size={18} /></Link>
       <h1 className="min-w-0 flex-1">
         <input
           aria-label="Route name" value={name} maxLength={80} spellCheck={false}
-          className="h-9 w-full max-w-[420px] truncate rounded-lg bg-transparent px-2 text-[15px] font-semibold outline-none transition-colors hover:bg-raised focus:bg-raised focus:ring-1 focus:ring-brand"
+          className="h-9 w-full max-w-[420px] truncate border-b border-transparent bg-transparent px-1 text-[16px] font-medium outline-none transition-colors hover:border-faint focus:border-brand"
           onChange={(e) => setName(e.target.value)}
           onBlur={() => (name.trim() ? name.trim() !== project?.name && rename(name) : setName(project?.name ?? ""))}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -103,8 +104,12 @@ function Stage() {
   const theme = themeById(useEditor((s) => s.settings.theme));
   const load = useEditor((s) => s.terrainLoad), progress = useEditor((s) => s.progress), has = useEditor((s) => !!s.terrain);
   const outline = useEditor((s) => s.project?.outline), placing = useEditor((s) => s.placing);
-  const [help, setHelp] = useState(false);
-  const chip = theme.light ? "bg-white/70 text-neutral-800 hover:bg-white hover:text-black" : "bg-black/35 text-white/85 hover:bg-black/60 hover:text-white";
+  const rings = useEditor((s) => s.settings.rings), terrain = useEditor((s) => s.terrain);
+  const units = usePrefs((s) => s.units);
+  const help = useEditor((s) => s.help);
+  const setHelp = (v: boolean) => useEditor.getState().set({ help: v });
+  const chip = theme.light ? "text-neutral-700 hover:bg-black/10 hover:text-black" : "text-white/75 hover:bg-white/15 hover:text-white";
+  const glass = theme.light ? "border-black/15 bg-white/60" : "border-white/15 bg-black/55";
   return (
     <div id="stage" className="relative min-h-0 flex-1 overflow-hidden" style={{ background: `radial-gradient(ellipse at 50% 42%, ${theme.background[0]}, ${theme.background[1]} 75%)` }}>
       <div className="absolute inset-0"><Suspense><Viewer /></Suspense></div>
@@ -121,22 +126,31 @@ function Stage() {
         </div>
       )}
       {load.state === "error" && (
-        <div role="alert" className="absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 rounded-2xl bg-panel p-6 text-center shadow-2xl">
+        <div role="alert" className="absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 rounded-2xl border border-line bg-panel p-6 text-center">
           <p className="mb-4 text-[14px]">{load.message}</p>
           <Button variant="primary" onClick={() => void retryTerrain()}><RotateCw size={14} /> Try again</Button>
         </div>
       )}
       {placing && <p role="status" className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[13px] whitespace-nowrap text-white">Click to place “{placing}”, Esc to cancel</p>}
 
-      <div className="absolute top-3 left-3 flex gap-1.5">
+      <div className={`absolute top-3 left-3 flex rounded-full border p-0.5 backdrop-blur-md ${glass}`}>
         {([["hero", "3D view (1)", Box], ["top", "Top view (2)", Square]] as const).map(([n, label, Icon]) => (
-          <IconButton key={n} label={label} className={chip} onClick={() => view(n)}><Icon size={17} /></IconButton>
+          <IconButton key={n} label={label} className={chip} onClick={() => view(n)}><Icon size={16} strokeWidth={1.75} /></IconButton>
         ))}
-        <IconButton label="Full screen (F)" className={chip} onClick={fullscreen}><Maximize size={16} /></IconButton>
-        <IconButton label="Keyboard shortcuts (?)" className={`${chip} max-lg:hidden`} aria-expanded={help} onClick={() => setHelp(!help)}><Keyboard size={17} /></IconButton>
+        <IconButton label="Full screen (F)" className={chip} onClick={fullscreen}><Maximize size={15} strokeWidth={1.75} /></IconButton>
+        <IconButton label="Keyboard shortcuts (?)" className={`${chip} max-lg:hidden`} aria-expanded={help} onClick={() => setHelp(!help)}><Keyboard size={16} strokeWidth={1.75} /></IconButton>
       </div>
+      {terrain && (
+        <dl className={`pointer-events-none absolute top-4 right-4 grid grid-cols-[auto_auto] gap-x-4 text-right text-[12px] tabular-nums max-sm:hidden ${theme.light ? "text-black/70" : "text-white/70"}`}>
+          <dt>Scale</dt><dd>1:{Math.round(1000 / terrain.scale).toLocaleString("en-US")}</dd>
+          {rings && <><dt>Rings</dt><dd>{ringStep(terrain, units).label}</dd></>}
+        </dl>
+      )}
+      {terrain && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 text-center"><Hint light={theme.light} /></div>
+      )}
       {help && (
-        <dl className="absolute top-14 left-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-xl bg-panel p-4 text-[13px] shadow-2xl">
+        <dl className="absolute top-14 left-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-xl border border-line bg-panel p-4 text-[13px]">
           {SHORTCUTS.map(([k, v]) => [<dt key={k} className="font-medium">{k}</dt>, <dd key={v} className="text-soft">{v}</dd>])}
         </dl>
       )}
@@ -147,6 +161,27 @@ function Stage() {
       </p>
     </div>
   );
+}
+
+/** Shown once, until the first time someone moves the model. */
+function Hint({ light }: { light: boolean }) {
+  const [on, setOn] = useState(() => !localStorage.getItem("topographer-moved"));
+  useEffect(() => {
+    if (!on) return;
+    const el = document.getElementById("stage");
+    const done = (e: Event) => {
+      if (!(e.target instanceof HTMLCanvasElement)) return;
+      localStorage.setItem("topographer-moved", "1");
+      setOn(false);
+    };
+    el?.addEventListener("pointerdown", done);
+    el?.addEventListener("wheel", done, { passive: true });
+    return () => {
+      el?.removeEventListener("pointerdown", done);
+      el?.removeEventListener("wheel", done);
+    };
+  }, [on]);
+  return on ? <p className={`pointer-events-none text-[13px] ${light ? "text-black/70" : "text-white/75"}`}>Drag to turn it, <span className="pointer-coarse:hidden">scroll</span><span className="pointer-fine:hidden">pinch</span> to zoom</p> : null;
 }
 
 const SHORTCUTS = [
@@ -177,7 +212,8 @@ function useShortcuts() {
       else if (e.key === " " && !el.closest("button, a, [role=tab], label")) {
         e.preventDefault();
         s.set({ playing: !s.playing });
-      } else if (e.key === "e") s.set({ tab: "export" });
+      } else if (e.key === "?") s.set({ help: !s.help });
+      else if (e.key === "e") s.set({ tab: "export" });
       else if (e.key === "f") fullscreen();
     };
     addEventListener("keydown", on);

@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { asset } from "@/app/asset";
 import { date, km, metres } from "@/app/format";
 import { importFiles, importSample, SAMPLES } from "@/app/import";
 import { usePrefs } from "@/app/prefs";
@@ -9,16 +10,54 @@ import { listProjects, loadProject, type ProjectMeta, removeProject, saveProject
 import { ACCEPTED_EXTENSIONS } from "@/engine/parse";
 import { cn } from "@/ui/cn";
 import { IconButton } from "@/ui/controls";
+import { Hero } from "./Hero";
 import { Logo } from "@/ui/Logo";
 
-export function Header() {
+export function Header({ over }: { over?: boolean }) {
+  const link = "text-soft transition-colors hover:text-ink [&.active]:text-ink";
   return (
-    <header className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-6 px-5">
-      <Link to="/" className="flex items-center gap-2.5 text-[15px] font-semibold"><Logo className="size-7" /> Topographer</Link>
-      <Link to="/about" className="ml-auto text-[14px] text-soft hover:text-ink">How it works</Link>
+    <header className={cn("z-20 flex h-20 w-full items-center justify-center gap-7 text-[14px]", over && "absolute inset-x-0 top-0")}>
+      <Link to="/" className="flex items-center gap-2.5 text-[15px] font-medium"><Logo className="size-7" /> Topographer</Link>
+      <Link to="/about" className={link}>How it works</Link>
     </header>
   );
 }
+
+/** Real exports from the app, at the size someone would see them. */
+function Outputs() {
+  const frame = "overflow-hidden rounded-2xl";
+  return (
+    <section className="mb-16">
+      <h2 className="max-w-[18ch] text-[clamp(1.9rem,3.6vw,3rem)] leading-[1.06] tracking-[-0.03em] text-balance">One file in. Something worth keeping out.</h2>
+      <div className="mt-7 grid gap-x-6 gap-y-10 md:grid-cols-[1.45fr_1fr]">
+        <figure>
+          <div className={frame}>
+            <video src={asset("samples/flyover.mp4")} poster={asset("samples/flyover.webp")} className="aspect-video w-full object-cover" muted playsInline preload="none"
+              ref={(v) => {
+                if (!v || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+                const seen = new IntersectionObserver(([e]) => (e.isIntersecting ? void v.play().catch(() => {}) : v.pause()));
+                seen.observe(v);
+                return () => seen.disconnect();
+              }} loop aria-label="Flyover video of a trail up Mount Fuji" />
+          </div>
+          <Caption title="Fly the route">A smooth video that follows your track, ready to post.</Caption>
+          <div className={`mt-10 ${frame}`}><img src={asset("samples/print.webp")} alt="Model of the Grand Canyon with a raised route and nameplate" loading="lazy" width={1280} height={720} className="aspect-video w-full object-cover" /></div>
+          <Caption title="Print it">A solid model in real millimetres, with every colour as its own part.</Caption>
+        </figure>
+        <figure className="flex flex-col">
+          <div className={`min-h-0 flex-1 ${frame}`}><img src={asset("samples/poster.webp")} alt="Poster of the Katraj to Sinhagad trail with its distance and climb" loading="lazy" width={1080} height={1920} className="size-full object-cover object-bottom" /></div>
+          <Caption title="Hang it up">Posters, stories and wallpapers up to 4K, titled with your numbers.</Caption>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
+const Caption = ({ title, children }: { title: string; children: string }) => (
+  <figcaption className="mt-4"><span className="block text-[17px]">{title}</span><span className="text-[14px] text-soft">{children}</span></figcaption>
+);
+
+const SEEN = "topographer-has-routes";
 
 export function Library() {
   const navigate = useNavigate();
@@ -27,9 +66,14 @@ export function Library() {
   const [busy, setBusy] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const units = usePrefs((s) => s.units);
+  // Known before the database answers, so the page does not jump.
+  const [returning] = useState(() => !!localStorage.getItem(SEEN));
 
   const refresh = useCallback(() => void listProjects().then(setProjects).catch(() => setProjects([])), []);
   useEffect(refresh, [refresh]);
+  useEffect(() => {
+    if (projects) projects.length ? localStorage.setItem(SEEN, "1") : localStorage.removeItem(SEEN);
+  }, [projects]);
   // The editor is the next stop for everyone: have it ready.
   useEffect(() => {
     const t = setTimeout(() => void import("@/editor/Viewer"), 600);
@@ -80,7 +124,7 @@ export function Library() {
     toast((t) => (
       <span className="flex items-center gap-4">
         Deleted {p.name}
-        {full && <button type="button" className="font-semibold text-brand" onClick={() => { toast.dismiss(t.id); void saveProject(full.meta, full.track).then(refresh); }}>Undo</button>}
+        {full && <button type="button" className="font-medium text-brand" onClick={() => { toast.dismiss(t.id); void saveProject(full.meta, full.track).then(refresh); }}>Undo</button>}
       </span>
     ), { duration: 7000 });
   };
@@ -95,79 +139,80 @@ export function Library() {
     }
   };
 
+  const has = projects ? projects.length > 0 : returning;
   return (
-    <>
-      <Header />
-      <main className="mx-auto w-full max-w-[1120px] px-5 pb-24">
-        <div className="grid items-center gap-10 pt-8 pb-16 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pt-14">
-          <div>
-            <h1 className="text-[clamp(2.4rem,5.6vw,4rem)] leading-[1.02] font-bold tracking-[-0.035em] text-balance">Turn your paths into 3D landscapes</h1>
-            <p className="mt-5 max-w-[46ch] text-[17px] text-soft">Drop in a ride, run or hike. Get a model of the land you crossed, ready to print, share or animate.</p>
-            <button
-              type="button" disabled={!!busy} onClick={() => input.current?.click()}
-              className={cn(
-                "mt-8 flex w-full items-center gap-4 rounded-2xl border-2 border-dashed border-line bg-panel p-5 text-left transition-colors duration-150 hover:border-brand hover:bg-raised",
-                over && "border-brand bg-raised",
-              )}
-            >
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand text-black">
-                {busy === "files" ? <LoaderCircle className="animate-spin" size={22} /> : <Upload size={22} />}
-              </span>
-              <span>
-                <span className="block text-[16px] font-semibold">{over ? "Drop to import" : busy === "files" ? "Reading your route" : "Choose a file or drop it here"}</span>
-                <span className="block text-[13px] text-soft">GPX, TCX, FIT, KML or GeoJSON from Strava, Garmin, Komoot</span>
-              </span>
+    <div className="relative overflow-x-clip">
+      <Header over />
+      <main>
+        <Hero compact={returning}>
+          <h1 className="text-[clamp(2.5rem,5.2vw,4.25rem)] leading-[1.02] font-normal tracking-[-0.035em] text-balance">Turn your paths into 3D landscapes</h1>
+          <p className="mt-5 max-w-[42ch] text-[17px] leading-snug text-soft text-balance">Drop in a ride, run or hike. Get the land you crossed as a model to print, share or animate.</p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" disabled={!!busy} onClick={() => input.current?.click()}
+              className="inline-flex h-12 items-center gap-2.5 rounded-full bg-ink px-6 text-[15px] font-medium text-black transition-colors hover:bg-white disabled:opacity-60">
+              {busy === "files" ? <LoaderCircle className="animate-spin" size={18} /> : <Upload size={18} strokeWidth={1.75} />}
+              {busy === "files" ? "Reading your route" : "Choose a file"}
             </button>
-            <input ref={input} type="file" multiple hidden accept={ACCEPTED_EXTENSIONS.join(",")} onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
-            <p className="mt-3 text-[13px] text-faint">Your files stay in this browser. Only map tiles for the area are downloaded.</p>
+            <button type="button" disabled={!!busy} onClick={() => sample("mount-fuji")}
+              className="inline-flex h-12 items-center gap-2.5 rounded-full border border-white/25 bg-black/40 px-6 text-[15px] transition-colors hover:border-white disabled:opacity-60">
+              {busy === "mount-fuji" && <LoaderCircle className="animate-spin" size={18} />} Try Mount Fuji
+            </button>
           </div>
-          <button type="button" disabled={!!busy} onClick={() => sample("grand-canyon")} className="group relative block overflow-hidden rounded-3xl bg-panel" aria-label="Open the Grand Canyon sample">
-            <img src="/samples/hero.webp" alt="3D model of the Grand Canyon with the Rim to Rim trail raised in turquoise" width={1200} height={1000} fetchPriority="high" className="aspect-[6/5] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]" />
-          </button>
-        </div>
+          <p className="mt-4 text-[13px] text-faint">GPX, TCX, FIT, KML or GeoJSON. Your file stays in this browser.</p>
+        </Hero>
+        <input ref={input} type="file" multiple hidden accept={ACCEPTED_EXTENSIONS.join(",")} onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
 
-        {!!projects?.length && (
-          <section className="mb-16">
-            <h2 className="mb-5 text-xl font-semibold tracking-tight">Your routes</h2>
-            <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-              {projects.map((p) => (
-                <li key={p.id} className="group relative">
-                  <Link to="/topographer/$id" params={{ id: p.id }} className="block rounded-2xl">
-                    <div className="grid aspect-[16/11] place-items-center overflow-hidden rounded-2xl bg-panel">
-                      {p.thumbnail
-                        ? <img src={p.thumbnail} alt="" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
-                        : <svg viewBox="0 0 100 100" className="h-full p-5" fill="none" aria-hidden="true"><path d={p.outline} className="stroke-brand" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /></svg>}
+        <div className="relative mx-auto w-full max-w-[1240px] px-5 pt-2 pb-20 sm:px-8">
+          {has && (
+            <section className="mb-14 min-h-64">
+              <h2 className="text-[26px] font-normal tracking-tight">Your routes</h2>
+              <ul className="mt-6 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+                {projects?.map((p) => (
+                  <li key={p.id} className="group relative">
+                    <Link to="/topographer/$id" params={{ id: p.id }} className="block">
+                      <div className="grid aspect-[16/11] place-items-center overflow-hidden rounded-2xl">
+                        {p.thumbnail
+                          ? <img src={p.thumbnail} alt="" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+                          : <svg viewBox="0 0 100 100" className="h-full p-5" fill="none" aria-hidden="true"><path d={p.outline} className="stroke-brand" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>}
+                      </div>
+                      <p className="mt-3.5 truncate pr-10 text-[16px]">{p.name}</p>
+                      <p className="mt-0.5 text-[13px] text-faint tabular-nums">
+                        {km(p.stats.distance, units)}, {metres(p.stats.gain, units)} climb{p.stats.startTime ? `, ${date(p.stats.startTime)}` : ""}
+                      </p>
+                    </Link>
+                    <IconButton label={`Delete ${p.name}`} className="absolute right-0 bottom-1.5 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100" onClick={() => void remove(p)}><Trash2 size={16} strokeWidth={1.75} /></IconButton>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {!has && <Outputs />}
+
+          <section>
+            <h2 className="text-[26px] font-normal tracking-tight">{has ? "Sample routes" : "No file handy? Start with one of these"}</h2>
+            <ul className="mt-6 grid gap-6 sm:grid-cols-3">
+              {SAMPLES.map((s) => (
+                <li key={s.file}>
+                  <button type="button" disabled={!!busy} onClick={() => sample(s.file)} className="group block w-full text-left">
+                    <div className="relative aspect-[16/11] overflow-hidden rounded-2xl">
+                      <img src={asset(`samples/${s.file}.webp`)} alt="" loading="lazy" width={800} height={550} className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+                      {busy === s.file && <div className="absolute inset-0 grid place-items-center bg-black/55"><LoaderCircle className="animate-spin" /></div>}
                     </div>
-                    <p className="mt-3 truncate pr-10 font-medium">{p.name}</p>
-                    <p className="text-[13px] text-faint tabular-nums">
-                      {km(p.stats.distance, units)}, {metres(p.stats.gain, units)} climb{p.stats.startTime ? `, ${date(p.stats.startTime)}` : ""}
-                    </p>
-                  </Link>
-                  <IconButton label={`Delete ${p.name}`} className="absolute right-0 bottom-1.5 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100" onClick={() => void remove(p)}><Trash2 size={16} /></IconButton>
+                    <p className="mt-3.5 text-[16px]">{s.name}</p>
+                    <p className="mt-0.5 text-[13px] text-faint">{s.detail}</p>
+                  </button>
                 </li>
               ))}
             </ul>
           </section>
-        )}
-
-        <section>
-          <h2 className="mb-5 text-xl font-semibold tracking-tight">{projects?.length ? "Sample routes" : "No file handy? Try one of these"}</h2>
-          <ul className="grid gap-5 sm:grid-cols-3">
-            {SAMPLES.map((s) => (
-              <li key={s.file}>
-                <button type="button" disabled={!!busy} onClick={() => sample(s.file)} className="group block w-full rounded-2xl text-left">
-                  <div className="relative aspect-[16/11] overflow-hidden rounded-2xl bg-panel">
-                    <img src={`/samples/${s.file}.webp`} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
-                    {busy === s.file && <div className="absolute inset-0 grid place-items-center bg-black/45"><LoaderCircle className="animate-spin" /></div>}
-                  </div>
-                  <p className="mt-3 font-medium">{s.name}</p>
-                  <p className="text-[13px] text-faint">{s.detail}</p>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        </div>
       </main>
-    </>
+      {over && (
+        <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-black/80 p-5 backdrop-blur-sm">
+          <div className="grid size-full place-items-center rounded-2xl border border-brand"><p className="text-[clamp(1.75rem,4vw,3rem)] tracking-tight">Drop to import</p></div>
+        </div>
+      )}
+    </div>
   );
 }

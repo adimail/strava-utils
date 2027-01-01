@@ -68,7 +68,7 @@ export function Profile() {
   return (
     <section aria-label="Elevation profile" className="relative shrink-0 border-t border-line bg-panel">
       <div className="relative flex h-12 items-center gap-3 px-3">
-        <IconButton label={playing ? "Pause flyover (Space)" : "Play flyover (Space)"} className="bg-raised text-ink hover:bg-hover" onClick={() => set({ playing: !playing })}>
+        <IconButton label={playing ? "Pause flyover (Space)" : "Play flyover (Space)"} className="border border-line text-ink hover:border-faint" onClick={() => set({ playing: !playing })}>
           {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </IconButton>
         <dl ref={totals} className="flex min-w-0 flex-1 gap-6 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
@@ -85,8 +85,8 @@ export function Profile() {
         onPointerLeave={() => !playing && set({ cursor: null })}
       >
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="size-full" role="img" aria-label={`Elevation from ${metres(stats.minEle, units)} to ${metres(stats.maxEle, units)}`}>
-          <path d={`${path}L${W} ${H}L0 ${H}Z`} className="fill-brand/15" />
-          <path d={path} fill="none" className="stroke-brand" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d={`${path}L${W} ${H}L0 ${H}Z`} className="fill-brand/10" />
+          <path d={path} fill="none" className="stroke-brand" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
         <div ref={line} className="pointer-events-none absolute inset-y-0 w-px bg-ink opacity-0" />
       </div>

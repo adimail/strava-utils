@@ -8,9 +8,10 @@ import { type ModelSettings, RAISE } from "@/engine/settings";
 import { routeColors, terrainColors, themeById, toLinear } from "@/engine/themes";
 import { contourInterval } from "@/engine/export/vector";
 import { FEATURE_KEYS, type LayerGeometry } from "@/engine/types";
-import { indexAt, modelHull, pick, pointAt, surfaceDistance } from "./ground";
-import { type PartMaterial, partMaterial, uniforms } from "./materials";
+import { indexAt, modelHull, pick, pointAt, ringStep, surfaceDistance } from "./ground";
+import { type PartMaterial, partMaterial, ringMaterial, uniforms } from "./materials";
 import { FOV, flyover, frame, type Shot, type ViewName, VIEWS } from "./shots";
+import { usePrefs } from "@/app/prefs";
 import { useEditor } from "./store";
 
 /** Imperative handle for toolbars, shortcuts and exports. */
@@ -145,7 +146,30 @@ function Model() {
           <shadowMaterial opacity={theme.light ? 0.22 : 0.5} />
         </mesh>
       )}
+      <Rings />
     </group>
+  );
+}
+
+function Rings() {
+  const terrain = useEditor((s) => s.terrain), on = useEditor((s) => s.settings.rings);
+  const light = themeById(useEditor((s) => s.settings.theme)).light;
+  const units = usePrefs((s) => s.units);
+  const invalidate = useThree((s) => s.invalidate);
+  const material = useMemo(ringMaterial, []);
+  useEffect(() => () => material.dispose(), [material]);
+  useLayoutEffect(() => {
+    if (!terrain) return;
+    material.uniforms.uStep.value = ringStep(terrain, units).mm;
+    material.uniforms.uReach.value = terrain.size * 2.1;
+    material.uniforms.uInk.value.set(light ? "#000000" : "#ffffff");
+    invalidate();
+  }, [terrain, units, light, material, invalidate]);
+  if (!terrain || !on) return null;
+  return (
+    <mesh rotation-x={-Math.PI / 2} position-y={-0.04} name="rings" material={material} dispose={null}>
+      <planeGeometry args={[terrain.size * 4.4, terrain.size * 4.4]} />
+    </mesh>
   );
 }
 
@@ -263,6 +287,7 @@ function Marker() {
 function Lights() {
   const size = useEditor((s) => s.terrain?.size ?? 150);
   const light = useRef<THREE.DirectionalLight>(null);
+  const neutral = useEditor((s) => s.settings.theme === "ink");
   const refresh = useRefresh();
   useLayoutEffect(() => {
     const l = light.current!;
@@ -276,13 +301,13 @@ function Lights() {
   }, [size, refresh]);
   return (
     <>
-      <hemisphereLight args={["#ffffff", "#b3a598", 1.9]} />
+      <hemisphereLight args={["#ffffff", neutral ? "#9a9a9a" : "#b3a598", neutral ? 1.25 : 1.9]} />
       {/* Key light from the left: relief reads as relief from every default view. */}
       <directionalLight
-        ref={light} castShadow intensity={3.1} color="#fff1de" position={[-size * 1.45, size * 1.35, size * 0.3]}
+        ref={light} castShadow intensity={3.1} color={neutral ? "#ffffff" : "#fff1de"} position={[-size * 1.45, size * 1.35, size * 0.3]}
         shadow-mapSize={[2048, 2048]} shadow-radius={5} shadow-normalBias={0.35} shadow-bias={-0.0004}
       />
-      <directionalLight intensity={0.9} color="#dbe7ff" position={[size * 0.9, size * 0.5, size * 1.5]} />
+      <directionalLight intensity={neutral ? 0.8 : 0.9} color={neutral ? "#ffffff" : "#dbe7ff"} position={[size * 0.9, size * 0.5, size * 1.5]} />
     </>
   );
 }
@@ -294,6 +319,11 @@ function Rig() {
   const framed = useRef<string | null>(null);
 
   const aspect = size.width / Math.max(size.height, 1);
+  const dpr = useThree((s) => s.viewport.dpr);
+  useLayoutEffect(() => {
+    uniforms.uLine.value = 0.5 * dpr;
+    invalidate();
+  }, [dpr, invalidate]);
   const go = useMemo(() => (name: ViewName, smooth = true) => {
     const { terrain, settings } = useEditor.getState();
     if (!terrain) return;
@@ -329,8 +359,12 @@ function Rig() {
       cam.position.copy(position);
       cam.lookAt(target);
       if (marker) marker.visible = false;
+      // Heavier lines, because the picture is about to be scaled down.
+      const line = uniforms.uLine.value;
+      uniforms.uLine.value = height / 900;
       gl.render(scene, cam);
       to(gl.domElement);
+      uniforms.uLine.value = line;
       if (marker) marker.visible = !!seen;
       gl.render(scene, camera);
     };

@@ -1,6 +1,7 @@
 import toast from "react-hot-toast";
 import { engine } from "@/engine/client";
 import type { ModelSettings } from "@/engine/settings";
+import { asset } from "./asset";
 import type { Track } from "@/engine/types";
 import { getProject, patchProject, type ProjectMeta, saveProject, trackId } from "./projects";
 
@@ -33,13 +34,13 @@ export async function importBytes(bytes: Uint8Array, name: string, settings?: Pa
 }
 
 export const SAMPLES = [
-  { file: "mount-fuji", name: "Mount Fuji", detail: "Yoshida Trail, Japan", settings: { theme: "glacier", shape: "hexagon", margin: 0.4 } },
+  { file: "mount-fuji", name: "Mount Fuji", detail: "Yoshida Trail, Japan", settings: { theme: "glacier", shape: "circle", margin: 0.5 } },
   { file: "grand-canyon", name: "Grand Canyon", detail: "Rim to Rim, Arizona", settings: { theme: "canyon" } },
-  { file: "katraj-sinhagad", name: "Katraj to Sinhagad", detail: "Sahyadris, India", settings: { theme: "alpine", shape: "circle" } },
+  { file: "katraj-sinhagad", name: "Katraj to Sinhagad", detail: "Sahyadris, India", settings: { theme: "alpine", shape: "hexagon" } },
 ] satisfies { file: string; name: string; detail: string; settings: Partial<ModelSettings> }[];
 
 export async function importSample(file: string): Promise<string> {
-  const res = await fetch(`/samples/${file}.gpx`);
+  const res = await fetch(asset(`samples/${file}.gpx`));
   if (!res.ok) throw new Error("The sample could not be loaded.");
   return importBytes(new Uint8Array(await res.arrayBuffer()), `${file}.gpx`, SAMPLES.find((s) => s.file === file)?.settings);
 }

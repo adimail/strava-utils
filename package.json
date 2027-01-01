@@ -11,7 +11,7 @@
     "test": "bun test tests/ --timeout 20000"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource-variable/host-grotesk": "^6.0.1",
     "@mapbox/vector-tile": "^3.0.0",
     "@react-three/drei": "^10",
     "@react-three/fiber": "^9",

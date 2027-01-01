@@ -1,3 +1,4 @@
+import { asset } from "@/app/asset";
 import { loadDem, sampleDem } from "./dem";
 import { toHeightmap } from "./export/data";
 import { solidify, to3mf, toGlb, toObj, toPly, toStl, toStlParts } from "./export/solids";
@@ -34,7 +35,7 @@ function fail(m: string): never {
 }
 
 const loadFont = () =>
-  (font ??= fetch("/fonts/Inter_Bold.json")
+  (font ??= fetch(asset("fonts/Inter_Bold.json"))
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error("The text font could not be loaded."))))
     .catch((e) => {
       font = null;

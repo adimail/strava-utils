@@ -29,6 +29,7 @@ export interface EditorState {
   playing: boolean;
   /** Distance fraction along the route under the cursor or playhead. */
   cursor: number | null;
+  help: boolean;
 
   set: (patch: Partial<EditorState>) => void;
   /** Change settings. Rapid edits to the same keys collapse into one undo step. */
@@ -62,7 +63,7 @@ export const flush = () => unsaved?.();
 const CLEAN = {
   terrain: null, route: null, features: null, text: null,
   terrainLoad: { state: "idle" } as Load, featuresLoad: { state: "idle" } as Load,
-  progress: 0, placing: null, activeLabel: null, playing: false, cursor: null,
+  progress: 0, placing: null, activeLabel: null, playing: false, cursor: null, help: false,
   past: [], future: [],
 };
 
@@ -70,7 +71,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   project: null,
   track: null,
   settings: DEFAULT_SETTINGS,
-  tab: "shape",
+  tab: "style",
   ...CLEAN,
 
   set,
@@ -114,7 +115,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   open: (meta, track) => {
     flush();
     set({
-      ...CLEAN, project: meta, track, tab: "shape",
+      ...CLEAN, project: meta, track, tab: "style",
       // Merge, so projects saved by an older version pick up new options.
       settings: { ...DEFAULT_SETTINGS, ...meta.settings, layers: { ...DEFAULT_SETTINGS.layers, ...meta.settings?.layers } },
     });

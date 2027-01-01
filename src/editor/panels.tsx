@@ -1,4 +1,4 @@
-import { Check, LoaderCircle, MapPin, Plus, RotateCw, Trash2, Wand2, X } from "lucide-react";
+import { Box, Check, Clapperboard, Image as ImageIcon, LoaderCircle, MapPin, Plus, RotateCw, Trash2, Wand2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { bytes, metres, summary } from "@/app/format";
@@ -9,13 +9,14 @@ import { metricRamp, metricSeries, THEMES, themeById } from "@/engine/themes";
 import { FEATURE_KEYS, type FeatureKey, type Shape } from "@/engine/types";
 import { cn } from "@/ui/cn";
 import { Button, IconButton, Section, Segmented, Slider, Switch, TextField } from "@/ui/controls";
+import { ringStep } from "./ground";
 import { download, EXPORTS, exportAll, type ExportItem, type Job } from "./exports";
 import { retryFeatures } from "./pipeline";
 import { type Tab, useEditor } from "./store";
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "shape", label: "Shape" },
   { id: "style", label: "Style" },
+  { id: "shape", label: "Shape" },
   { id: "text", label: "Text" },
   { id: "export", label: "Export" },
 ];
@@ -23,14 +24,14 @@ const TABS: { id: Tab; label: string }[] = [
 export function Panel() {
   const tab = useEditor((s) => s.tab), set = useEditor((s) => s.set);
   return (
-    <aside className="flex min-h-0 flex-col bg-panel lg:w-[348px] lg:border-l lg:border-line" aria-label="Model settings">
-      <div role="tablist" className="sticky top-0 z-10 flex shrink-0 gap-1 border-b border-line bg-panel px-3 pt-2">
+    <aside className="flex min-h-0 flex-col bg-panel lg:w-[360px] lg:border-l lg:border-line" aria-label="Model settings">
+      <div role="tablist" className="sticky top-0 z-10 flex h-14 shrink-0 gap-1 border-b border-line bg-panel px-3">
         {TABS.map((t, i) => (
           <button
             key={t.id} id={`tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="panel" tabIndex={tab === t.id ? 0 : -1}
             className={cn(
-              "relative h-10 flex-1 rounded-t-lg text-[13px] font-medium text-faint transition-colors duration-150 hover:text-ink",
-              "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand after:opacity-0 after:transition-opacity",
+              "relative h-full flex-1 text-[14px] text-faint transition-colors duration-150 hover:text-ink",
+              "after:absolute after:inset-x-2 after:-bottom-px after:h-px after:bg-ink after:opacity-0 after:transition-opacity",
               tab === t.id && "text-ink after:opacity-100",
             )}
             onClick={() => set({ tab: t.id })}
@@ -139,15 +140,15 @@ function StylePanel() {
   return (
     <>
       <Section title="Theme">
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
+        <div className="-mx-1 grid grid-cols-4 gap-1" role="radiogroup" aria-label="Theme">
           {THEMES.map((t) => (
             <button
               key={t.id} type="button" role="radio" aria-checked={t.id === s.theme}
               // A new theme brings its own route colour along.
               onClick={() => update({ theme: t.id, routeColor: null })}
-              className={cn("rounded-xl p-1 text-[12px] text-soft transition-colors hover:bg-raised hover:text-ink", t.id === s.theme && "bg-raised font-medium text-ink")}
+              className={cn("rounded-lg border border-transparent p-1 pb-1.5 text-[12px] text-soft transition-colors hover:text-ink", t.id === s.theme && "border-ink text-ink")}
             >
-              <svg viewBox="0 0 90 56" className="mb-1 block w-full rounded-lg" aria-hidden="true" style={{ background: `linear-gradient(${t.background[0]}, ${t.background[1]})` }}>
+              <svg viewBox="0 0 90 56" className="mb-1.5 block w-full rounded-[5px]" aria-hidden="true" style={{ background: `linear-gradient(${t.background[0]}, ${t.background[1]})` }}>
                 <path d="M6 46 30 20l12 12 12-16 30 30z" fill={t.ramp[Math.floor(t.ramp.length / 2)]} />
                 <path d="m54 16 11 11-8-2-5 5-4-6z" fill={t.ramp[t.ramp.length - 1]} />
                 <path d="M6 46h78v5H6z" fill={t.side} />
@@ -158,6 +159,7 @@ function StylePanel() {
           ))}
         </div>
         <Switch label="Contour lines" hint="On screen and in images" checked={s.contours} onChange={(contours) => update({ contours })} />
+        <Switch label="Distance rings" hint={terrain ? `One every ${ringStep(terrain, units).label}, on the floor` : undefined} checked={s.rings} onChange={(rings) => update({ rings })} />
       </Section>
       <Section title="Route colour">
         {modes.length > 1 && <Segmented label="Colour route by" value={s.routeColorMode} options={modes} onChange={(routeColorMode) => update({ routeColorMode })} />}
@@ -168,7 +170,7 @@ function StylePanel() {
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            {[...new Set([theme.route, "#ffb020", "#ff4b2b", "#fc4c02", "#3fd0c9", "#4f8cff", "#ffffff", "#161412"])].map((c) => (
+            {[...new Set([theme.route, "#ff9a5f", "#fc4c02", "#ffd23f", "#3fd0c9", "#4f8cff", "#ffffff"])].map((c) => (
               <button
                 key={c} type="button" aria-label={`Route colour ${c}`} aria-pressed={c === color} onClick={() => update({ routeColor: c === theme.route ? null : c })}
                 className="grid size-8 place-items-center rounded-full ring-1 ring-white/15 ring-inset transition-transform duration-150 hover:scale-110" style={{ background: c }}
@@ -230,14 +232,14 @@ function TextPanel() {
       </Section>
       <Section title="Labels on the terrain">
         {placing ? (
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-brand/15 py-1.5 pr-1.5 pl-3 text-[13px]">
+          <div className="flex items-center justify-between gap-2 rounded-full border border-brand py-1 pr-1 pl-4 text-[13px]">
             <span>Click the model to place <strong className="font-semibold">{placing}</strong></span>
             <IconButton label="Cancel placing" className="size-7" onClick={() => set({ placing: null })}><X size={15} /></IconButton>
           </div>
         ) : (
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); place(); }}>
             <input aria-label="Label text" value={text} maxLength={40} placeholder="Base camp" onChange={(e) => setText(e.target.value)}
-              className="h-9 min-w-0 flex-1 rounded-lg bg-raised px-3 text-[13px] outline-none placeholder:text-faint focus:ring-1 focus:ring-brand" />
+              className="h-10 min-w-0 flex-1 border-b border-line bg-transparent px-0.5 text-[13px] outline-none transition-colors placeholder:text-faint hover:border-faint focus:border-brand" />
             <Button type="submit" disabled={!text.trim()}>Place</Button>
           </form>
         )}
@@ -246,7 +248,7 @@ function TextPanel() {
             <p className="mb-2 text-[12px] text-faint">Nearby peaks</p>
             <div className="flex flex-wrap gap-1.5">
               {peaks.map((p) => (
-                <button key={`${p.name}${p.u}`} type="button" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-[12px] text-soft transition-colors hover:bg-hover hover:text-ink"
+                <button key={`${p.name}${p.u}`} type="button" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[12px] text-soft transition-colors hover:border-faint hover:text-ink"
                   onClick={() => {
                     const id = Math.random().toString(36).slice(2, 10);
                     update({ labels: [...s.labels, { id, text: p.name, u: p.u, v: p.v, size: Math.round(terrain.size * 0.04), rotation: 0 }] });
@@ -263,7 +265,7 @@ function TextPanel() {
             {s.labels.map((l) => {
               const active = l.id === activeLabel;
               return (
-                <li key={l.id} className={cn("rounded-lg", active && "bg-raised/60 pb-3")}>
+                <li key={l.id} className={cn("rounded-lg", active && "border border-line pb-4")}>
                   <div className="flex items-center">
                     <button type="button" aria-expanded={active} className="h-9 min-w-0 flex-1 truncate rounded-lg px-3 text-left text-[13px] text-soft hover:text-ink aria-expanded:font-medium aria-expanded:text-ink"
                       onClick={() => set({ activeLabel: active ? null : l.id })}>{l.text}</button>
@@ -271,7 +273,7 @@ function TextPanel() {
                   </div>
                   {active && (
                     <div className="space-y-3 px-3 pt-1">
-                      <TextField label="Edit label" value={l.text} maxLength={40} className="bg-ground" onCommit={(t) => t.trim() && edit(l.id, { text: t.trim() })} />
+                      <TextField label="Edit label" value={l.text} maxLength={40} onCommit={(t) => t.trim() && edit(l.id, { text: t.trim() })} />
                       <Slider label="Size" value={l.size} min={2} max={Math.round(s.size * 0.2)} step={0.5} unit="mm" onChange={(size) => edit(l.id, { size })} />
                       <Slider label="Rotation" value={l.rotation} min={-180} max={180} step={5} unit="°" reset={0} onChange={(rotation) => edit(l.id, { rotation })} />
                     </div>
@@ -286,6 +288,12 @@ function TextPanel() {
     </>
   );
 }
+
+const QUICK = [
+  { id: "3mf", title: "Print", detail: "Colour 3MF", Icon: Box },
+  { id: "poster", title: "Image", detail: "4:5 poster", Icon: ImageIcon },
+  { id: "flyover", title: "Video", detail: "16 s flyover", Icon: Clapperboard },
+];
 
 /** An export started early would silently lack forests or water. */
 const layersSettled = () =>
@@ -325,19 +333,38 @@ function ExportPanel() {
 
   return (
     <>
-      <div className="p-5 pb-4">
-        {busy?.id === "all" ? (
-          <Progress value={busy.progress} onCancel={() => abort.current?.abort()} />
-        ) : (
-          <Button variant="primary" className="h-11 w-full text-[14px]" disabled={!ready || !!busy} onClick={() => run("all", exportAll)}>Download everything</Button>
-        )}
-        <p className="mt-2 text-[12px] text-faint">
-          {mapBusy ? "Map layers are still loading. Exports start once they are in." : done?.id === "all" ? `Saved, ${bytes(done.size)}` : "All formats below in one zip, except video."}
+      <div className="p-5">
+        <div className="grid grid-cols-3 gap-2">
+          {QUICK.map(({ id, title, detail, Icon }) => {
+            const item = EXPORTS.flatMap((g) => g.items).find((i) => i.id === id)!;
+            const mine = busy?.id === id;
+            return (
+              <button key={id} type="button" disabled={!ready || !!busy} onClick={() => run(id, item.run)}
+                className={cn("relative flex h-[124px] flex-col items-start justify-between overflow-hidden rounded-xl border border-line p-3 text-left transition-colors duration-150 enabled:hover:border-ink enabled:hover:bg-ink enabled:hover:text-black", !mine && "disabled:opacity-45")}>
+                {mine ? <LoaderCircle size={20} className="animate-spin" /> : done?.id === id ? <Check size={20} /> : <Icon size={20} strokeWidth={1.5} />}
+                <span>
+                  <span className="block text-[14px] font-medium">{title}</span>
+                  <span className="block text-[12px] opacity-65">{mine && busy.progress ? `${Math.round(busy.progress * 100)}%` : done?.id === id ? bytes(done.size) : detail}</span>
+                </span>
+                {mine && <span className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-brand transition-transform duration-200" style={{ transform: `scaleX(${busy.progress || 0.1})` }} />}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3">
+          {busy?.id === "all" || busy?.id === "flyover" ? (
+            <Progress value={busy.progress} onCancel={() => abort.current?.abort()} />
+          ) : (
+            <Button className="w-full" disabled={!ready || !!busy} onClick={() => run("all", exportAll)}>Download everything as a zip</Button>
+          )}
+        </div>
+        <p className="mt-2.5 text-[12px] text-faint">
+          {mapBusy ? "Map layers are still loading. Exports start once they are in." : done?.id === "all" ? `Saved, ${bytes(done.size)}` : "Images and video use the look you see now."}
         </p>
       </div>
       {EXPORTS.map((g) => (
         <section key={g.name} className="border-t border-line px-3 py-4">
-          <h2 className="mb-1.5 px-2 text-[13px] font-semibold">{g.name}</h2>
+          <h2 className="mb-1.5 px-2 text-[15px] font-medium">{g.name}</h2>
           <ul>
             {g.items.map((item) => (
               <li key={item.id}>
@@ -350,7 +377,7 @@ function ExportPanel() {
                       <span className="block text-[13px] font-medium">{item.name}</span>
                       <span className="block text-[12px] text-faint">{done?.id === item.id ? `Saved, ${bytes(done.size)}` : item.use}</span>
                     </span>
-                    {done?.id === item.id ? <Check size={16} className="text-brand" /> : <span className="text-[12px] text-soft">{item.ext}</span>}
+                    {done?.id === item.id ? <Check size={16} /> : <span className="text-[12px] text-soft">{item.ext}</span>}
                   </button>
                 )}
               </li>
@@ -365,8 +392,8 @@ function ExportPanel() {
 function Progress({ value, onCancel }: { value: number; onCancel?: () => void }) {
   return (
     <div className="flex items-center gap-3">
-      <div role="progressbar" aria-label="Export progress" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-        <div className={cn("h-full origin-left rounded-full bg-brand transition-transform duration-200", !value && "animate-pulse")} style={{ transform: `scaleX(${value || 0.25})` }} />
+      <div role="progressbar" aria-label="Export progress" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100} className="h-px flex-1 overflow-hidden bg-line">
+        <div className={cn("h-full origin-left bg-brand transition-transform duration-200", !value && "animate-pulse")} style={{ transform: `scaleX(${value || 0.25})` }} />
       </div>
       {value > 0 && <span className="w-9 text-right text-[12px] text-soft tabular-nums">{Math.round(value * 100)}%</span>}
       {onCancel && <Button variant="ghost" className="h-7 px-2 text-[12px]" onClick={onCancel}>Cancel</Button>}
