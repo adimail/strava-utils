@@ -3,13 +3,14 @@ import { CameraControls } from "@react-three/drei/core/CameraControls.js";
 import type CameraControlsImpl from "camera-controls";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { useShallow } from "zustand/react/shallow";
 import type { TerrainResult } from "@/engine/protocol";
 import { type ModelSettings, RAISE } from "@/engine/settings";
 import { routeColors, terrainColors, themeById, toLinear } from "@/engine/themes";
 import { contourInterval } from "@/engine/export/vector";
 import { FEATURE_KEYS, type LayerGeometry } from "@/engine/types";
 import { indexAt, modelHull, pick, pointAt, ringStep, surfaceDistance } from "./ground";
-import { type PartMaterial, partMaterial, ringMaterial, uniforms } from "./materials";
+import { advanceFades, fade, type PartMaterial, partMaterial, recolor, ringMaterial, still, stopFade, uniforms } from "./materials";
 import { FOV, flyover, frame, type Shot, type ViewName, VIEWS } from "./shots";
 import { usePrefs } from "@/app/prefs";
 import { useEditor } from "./store";
@@ -25,8 +26,9 @@ export const stage: {
   snapshot: (shot: (aspect: number) => Shot, to: (canvas: HTMLCanvasElement) => void) => void;
   /** Draw only the first `fraction` of the route. */
   reveal: (fraction: number) => void;
+  revealed: number;
 } = {
-  scene: null, camera: null, view: () => {}, snapshot: () => {}, capture: () => Promise.reject(new Error("The preview is not ready.")), reveal: () => {},
+  revealed: 1, scene: null, camera: null, view: () => {}, snapshot: () => {}, capture: () => Promise.reject(new Error("The preview is not ready.")), reveal: () => {},
 };
 
 const eye = new THREE.Vector3(), aim = new THREE.Vector3();
@@ -42,6 +44,8 @@ function keepOutside(c: CameraControlsImpl | null, t: TerrainResult | null, s: M
 }
 
 export const PLAY_SECONDS = 24;
+/** Seconds into a route's first appearance. */
+const INTRO = { draw: 0.7, end: 2.5 };
 const linear = (c: Float32Array) => c.map(toLinear);
 
 export default function Viewer() {
@@ -107,11 +111,27 @@ function Mesh({ geometry, material, name, innerRef }: {
 
 function useSync(m: PartMaterial, color: string, raise: number, deps: unknown[]) {
   const refresh = useRefresh();
+  const shown = useRef(false), lit = useRef(false);
+  const ready = deps.every(Boolean);
   useLayoutEffect(() => {
-    m.surface.color.set(color);
-    m.raise.value = raise;
+    const from = m.surface.color.clone(), to = new THREE.Color(color);
+    if (!lit.current) m.surface.color.copy(to);
+    else if (!from.equals(to)) fade(m.surface, 0.5, (k) => m.surface.color.lerpColors(from, to, k));
+    lit.current = true;
     refresh();
-  }, [m, color, raise, refresh, ...deps]);
+  }, [m, color, refresh]);
+  useLayoutEffect(() => {
+    // Grow out of the land the first time, then follow the slider directly.
+    if (ready && !shown.current) fade(m.raise, 0.7, (k) => {
+      m.raise.value = raise * k;
+    });
+    else {
+      stopFade(m.raise);
+      m.raise.value = raise;
+    }
+    shown.current = ready;
+    refresh();
+  }, [m, raise, ready, refresh, ...deps]);
 }
 
 /** Redraw, including the shadow map, which is otherwise left untouched. */
@@ -125,7 +145,9 @@ function useRefresh() {
 }
 
 function Model() {
-  const { terrain, route, features, text, settings: s } = useEditor();
+  // Picked one by one: the cursor changes on every frame of a flyover.
+  const { terrain, route, features, text, settings: s } = useEditor(
+    useShallow((x) => ({ terrain: x.terrain, route: x.route, features: x.features, text: x.text, settings: x.settings })));
   const theme = themeById(s.theme);
   const routeColor = s.routeColor ?? theme.route;
   return (
@@ -200,10 +222,9 @@ function Terrain() {
 
   useLayoutEffect(() => {
     if (!surface || !terrain) return;
-    surface.setAttribute("color", new THREE.BufferAttribute(
-      linear(terrainColors(theme, terrain.layer.position, terrain.normal, terrain.maxGround)), 3));
+    recolor(surface, top, linear(terrainColors(theme, terrain.layer.position, terrain.normal, terrain.maxGround)));
     refresh();
-  }, [surface, terrain, theme, refresh]);
+  }, [surface, terrain, theme, top, refresh]);
   useLayoutEffect(() => {
     const range = terrain ? terrain.maxGround / terrain.scale : 0;
     uniforms.uContour.value = contours && terrain ? contourInterval(range) * terrain.scale : 0;
@@ -231,14 +252,14 @@ function Route() {
 
   useLayoutEffect(() => {
     if (!geometry || !route || !terrain || !track) return;
-    geometry.setAttribute("color", new THREE.BufferAttribute(
-      linear(routeColors(s.routeColorMode, solid, terrain.series, track.hr, route.src, null)), 3));
+    recolor(geometry, material, linear(routeColors(s.routeColorMode, solid, terrain.series, track.hr, route.src, null)));
     refresh();
-  }, [geometry, route, terrain, track, s.routeColorMode, solid, refresh]);
+  }, [geometry, route, terrain, track, s.routeColorMode, solid, material, refresh]);
   useSync(material, "#ffffff", s.routeHeight, [geometry]);
 
   useLayoutEffect(() => {
     const show = (fraction: number) => {
+      stage.revealed = fraction;
       if (!geometry || !route || !terrain) return;
       if (fraction >= 1) return geometry.setDrawRange(0, Infinity);
       const at = indexAt(terrain.series.dist, fraction);
@@ -251,9 +272,11 @@ function Route() {
       geometry.setDrawRange(0, route.reveal[lo]);
     };
     stage.reveal = show;
-    show(1);
+    show(stage.revealed);
     return () => {
-      stage.reveal = () => {};
+      stage.reveal = (f) => {
+        stage.revealed = f;
+      };
     };
   }, [geometry, route, terrain]);
 
@@ -318,19 +341,53 @@ function Rig() {
   const refresh = useRefresh();
   const framed = useRef<string | null>(null);
 
-  const aspect = size.width / Math.max(size.height, 1);
+  // A panel sliding over the stage leaves less of it visible. The picture is
+  // fitted to the visible part without resizing the canvas, which would flicker.
+  const covered = useRef(0), untouched = useRef(true), view = useRef<ViewName>("hero");
+  const aspectFor = useMemo(() => (cover: number) => size.width / Math.max(size.height - cover, 1), [size]);
+  const fit = useMemo(() => (cover: number) => {
+    const cam = camera as THREE.PerspectiveCamera;
+    covered.current = cover;
+    if (cover > 0.5) cam.setViewOffset(size.width, size.height - cover, 0, 0, size.width, size.height);
+    else {
+      cam.clearViewOffset();
+      cam.aspect = aspectFor(0);
+      cam.updateProjectionMatrix();
+    }
+  }, [camera, size, aspectFor]);
+  useLayoutEffect(() => fit(Math.min(covered.current, size.height * 0.9)), [fit, size]);
+  const intro = useRef(Infinity);
   const dpr = useThree((s) => s.viewport.dpr);
   useLayoutEffect(() => {
     uniforms.uLine.value = 0.5 * dpr;
     invalidate();
   }, [dpr, invalidate]);
   const go = useMemo(() => (name: ViewName, smooth = true) => {
-    const { terrain, settings } = useEditor.getState();
+    const { terrain, settings, cover } = useEditor.getState();
     if (!terrain) return;
+    const aspect = aspectFor(cover);
     const { position: p, target: q } = frame(modelHull(terrain, settings), VIEWS[name], aspect, aspect < 0.8 ? 0.06 : 0.14);
     void controls.current?.setLookAt(p.x, p.y, p.z, q.x, q.y, q.z, smooth);
+    untouched.current = true;
+    view.current = name;
     invalidate();
-  }, [aspect, invalidate]);
+  }, [aspectFor, invalidate]);
+
+  // Until someone moves the model, keep it framed through every resize.
+  useEffect(() => {
+    const c = controls.current;
+    const grab = () => {
+      untouched.current = false;
+      if (c) c.smoothTime = 0.28;
+    };
+    c?.addEventListener("controlstart", grab);
+    return () => c?.removeEventListener("controlstart", grab);
+  }, []);
+  const cover = useEditor((s) => s.cover);
+  useEffect(() => {
+    if (untouched.current && framed.current && !useEditor.getState().playing) go(view.current);
+    invalidate();
+  }, [cover, go, invalidate]);
 
   useEffect(() => {
     stage.scene = scene;
@@ -349,6 +406,8 @@ function Rig() {
       const { settings } = useEditor.getState();
       uniforms.uBase.value = settings.base;
       uniforms.uVertical.value = settings.verticalScale;
+      advanceFades(Infinity);
+      intro.current = Infinity;
     };
     // Shares the live renderer, whose shaders and buffers are already warm. Both
     // draws happen before the browser paints, so nothing flickers.
@@ -359,6 +418,8 @@ function Rig() {
       cam.position.copy(position);
       cam.lookAt(target);
       if (marker) marker.visible = false;
+      const drawn = stage.revealed;
+      stage.reveal(1);
       // Heavier lines, because the picture is about to be scaled down.
       const line = uniforms.uLine.value;
       uniforms.uLine.value = height / 900;
@@ -366,6 +427,7 @@ function Rig() {
       to(gl.domElement);
       uniforms.uLine.value = line;
       if (marker) marker.visible = !!seen;
+      stage.reveal(drawn);
       gl.render(scene, camera);
     };
     stage.capture = async (fn) => {
@@ -389,13 +451,22 @@ function Rig() {
   useEffect(() => {
     if (!frameKey) return;
     const first = framed.current?.split("/")[0] !== frameKey.split("/")[0];
-    if (first) uniforms.uVertical.value = 0;
-    go("hero", !first);
     framed.current = frameKey;
     const c = controls.current, t = useEditor.getState().terrain;
-    if (c && t) {
-      c.maxDistance = t.size * 8;
-    }
+    if (c && t) c.maxDistance = t.size * 8;
+    if (first) {
+      // Opening move: swing in while the land rises, then draw the route over it.
+      uniforms.uVertical.value = 0;
+      go("hero", false);
+      if (c && !still) {
+        void c.rotate(-0.9, -0.28, false);
+        void c.dolly(-c.distance * 0.22, false);
+        c.smoothTime = 0.75;
+        intro.current = 0;
+        stage.reveal(0);
+        go("hero");
+      }
+    } else go("hero");
     refresh();
     // biome-ignore lint: not on `go`, which changes with the window size
   }, [frameKey, refresh]);
@@ -403,20 +474,38 @@ function Rig() {
   // Wake the loop whenever something that moves has changed.
   useEffect(() => useEditor.subscribe((s, p) => {
     if (s.settings !== p.settings || s.playing !== p.playing) invalidate();
-    if (p.playing && !s.playing) stage.reveal(1);
-  }), [invalidate]);
+    if (s.playing && !p.playing) intro.current = Infinity;
+    if (p.playing && !s.playing) {
+      stage.reveal(1);
+      refresh();
+    }
+  }), [invalidate, refresh]);
 
+  const tick = useRef(0);
   useFrame((_, dt) => {
     const st = useEditor.getState();
     const step = Math.min(dt, 0.05);
+    if (intro.current < INTRO.end) {
+      intro.current += step;
+      stage.reveal(THREE.MathUtils.smoothstep(intro.current, INTRO.draw, INTRO.end));
+      if (intro.current >= INTRO.end && controls.current) controls.current.smoothTime = 0.28;
+      invalidate();
+    }
+    if (covered.current !== st.cover) {
+      const next = still ? st.cover : THREE.MathUtils.damp(covered.current, st.cover, 14, step);
+      fit(Math.abs(next - st.cover) < 0.5 ? st.cover : next);
+      invalidate();
+    }
     // Glide to new slider values instead of snapping.
-    let moving = false;
+    let moving = advanceFades(step);
     for (const [u, goal] of [[uniforms.uBase, st.settings.base], [uniforms.uVertical, st.settings.verticalScale]] as const) {
       if (u.value === goal) continue;
-      u.value = Math.abs(u.value - goal) < 0.002 ? goal : THREE.MathUtils.damp(u.value, goal, 11, step);
+      u.value = Math.abs(u.value - goal) < 0.002 ? goal : THREE.MathUtils.damp(u.value, goal, intro.current < INTRO.end ? 4 : 11, step);
       moving = true;
     }
     if (!st.playing) keepOutside(controls.current, st.terrain, st.settings);
+    // The route's shadow grows with it, at a quarter of the frame rate to stay cheap.
+    if (st.playing || intro.current < INTRO.end) moving ||= ++tick.current % 4 === 0;
     if (moving) {
       gl.shadowMap.needsUpdate = true;
       invalidate();
@@ -429,7 +518,7 @@ function Rig() {
       } else {
         st.set({ cursor: next });
         stage.reveal(next);
-        const { position: p, target: q } = flyover(st.terrain, st.settings, next, aspect);
+        const { position: p, target: q } = flyover(st.terrain, st.settings, next, aspectFor(st.cover));
         void controls.current?.setLookAt(p.x, p.y, p.z, q.x, q.y, q.z, true);
       }
       invalidate();
@@ -544,7 +633,7 @@ function usePointer(controls: React.RefObject<CameraControlsImpl | null>) {
           id, text: st.placing, u: p.x / st.terrain.size, v: p.z / st.terrain.size, size: Math.round(st.terrain.size * 0.045), rotation: 0,
         }],
       });
-      st.set({ placing: null, activeLabel: id });
+      st.set({ placing: null, activeLabel: id, sheet: "half" });
     };
     const leave = () => {
       if (hovering) useEditor.getState().set({ cursor: null });

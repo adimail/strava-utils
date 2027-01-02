@@ -260,10 +260,10 @@ export function buildPlate(s: Surface, font: Font, title: string, subtitle: stri
   const fit = (t: string, max: number) => Math.min(max, (p.width * 0.9) / Math.max(measureText(font, t, 1), 0.01));
   const both = title && subtitle;
   const big = fit(title, room * (both ? 0.4 : 0.55));
-  if (title) addText(text, font, title, { x: 0, z: p.front + room * (both ? 0.38 : 0.52), size: big, ground: flat });
+  if (title) addText(text, font, title, { x: 0, z: p.front + room * (both ? 0.34 : 0.52), size: big, ground: flat });
   // The second line always stays clearly below the title in rank.
   if (subtitle)
-    addText(text, font, subtitle, { x: 0, z: p.front + room * (both ? 0.8 : 0.52), size: fit(subtitle, Math.min(room * 0.23, title ? big * 0.62 : room)), ground: flat });
+    addText(text, font, subtitle, { x: 0, z: p.front + room * (both ? 0.81 : 0.52), size: fit(subtitle, Math.min(room * 0.2, title ? big * 0.62 : room)), ground: flat });
   return { plate: plate.build(), text: text.build() };
 }
 

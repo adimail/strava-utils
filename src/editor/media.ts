@@ -30,6 +30,10 @@ function studio(width: number, height: number) {
   const camera = new THREE.PerspectiveCamera(FOV, width / height, 2, 6000);
   return {
     canvas: gl.domElement,
+    /** Recompute shadows on the next draw, after the model changed. */
+    reshade() {
+      gl.shadowMap.needsUpdate = true;
+    },
     draw(scene: THREE.Scene, shot: Shot, rise = 0) {
       camera.position.copy(shot.position);
       camera.lookAt(shot.target);
@@ -199,7 +203,10 @@ export async function renderVideo(
       for (let i = 0; i < frames; i++) {
         if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
         const f = kind === "turntable" ? i / frames : Math.min(1, i / (frames - 1 - hold));
-        if (kind === "flyover") stage.reveal(f);
+        if (kind === "flyover") {
+          stage.reveal(f);
+          s.reshade();
+        }
         s.draw(scene, (kind === "turntable" ? turntable : flyover)(terrain, settings, f, aspect), front ? 0.07 : 0);
         ctx.drawImage(back, 0, 0);
         ctx.drawImage(s.canvas, 0, 0, width, height);

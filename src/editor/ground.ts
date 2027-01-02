@@ -62,6 +62,18 @@ export function surfaceDistance(t: TerrainResult, s: ModelSettings, target: THRE
   return 0;
 }
 
+const summits = new WeakMap<TerrainResult, number>();
+/** Offset of the highest vertex. Cached: flyovers ask on every frame. */
+function summit(t: TerrainResult): number {
+  let best = summits.get(t);
+  if (best !== undefined) return best;
+  const pos = t.layer.position;
+  best = 0;
+  for (let i = 1; i < pos.length; i += 3) if (pos[i] > pos[best + 1]) best = i - 1;
+  summits.set(t, best);
+  return best;
+}
+
 /** Points enclosing the finished model, used for framing shots. */
 export function modelHull(t: TerrainResult, s: ModelSettings): THREE.Vector3[] {
   const top = s.base + t.maxGround * s.verticalScale;
@@ -73,9 +85,7 @@ export function modelHull(t: TerrainResult, s: ModelSettings): THREE.Vector3[] {
     pts.push(new THREE.Vector3(px, 0, pz), new THREE.Vector3(px, height(px, pz), pz));
   }
   // The true summit, wherever it is, rather than a loose bounding box.
-  const pos = t.layer.position;
-  let best = 0;
-  for (let i = 1; i < pos.length; i += 3) if (pos[i] > pos[best + 1]) best = i - 1;
+  const pos = t.layer.position, best = summit(t);
   pts.push(new THREE.Vector3(pos[best], top, pos[best + 2]));
   if (s.plate) {
     const p = plateSize(t.region.shape, t.widthMm, t.heightMm);

@@ -11,11 +11,36 @@ export const uniforms = {
   uLine: { value: 0.5 },
 };
 
+export const still = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Short transitions, advanced by the viewer's frame loop. A new one replaces the old one on the same key. */
+const fades = new Map<object, { at: number; seconds: number; step: (k: number) => void }>();
+export function fade(key: object, seconds: number, step: (k: number) => void) {
+  step(still ? 1 : 0);
+  if (still) fades.delete(key);
+  else fades.set(key, { at: 0, seconds, step });
+}
+export const stopFade = (key: object) => fades.delete(key);
+/** Move every transition on by `dt` seconds; `Infinity` finishes them. True while any are running. */
+export function advanceFades(dt: number): boolean {
+  const any = fades.size > 0;
+  for (const [key, f] of fades) {
+    f.at = Math.min(1, f.at + dt / f.seconds);
+    f.step(1 - (1 - f.at) ** 3);
+    if (f.at === 1) fades.delete(key);
+  }
+  return any;
+}
+
 const HEAD = `
 attribute float offset;
 uniform float uBase;
 uniform float uVertical;
 uniform float uRaise;
+#ifdef USE_COLOR
+attribute vec3 before;
+uniform float uBlend;
+#endif
 varying float vGround;
 `;
 // Mirrors bakeHeight() in engine/mesh.ts: what you see is what you print.
@@ -24,11 +49,13 @@ vec3 transformed = vec3(position.x, max(0.0, uBase + position.y * uVertical + (o
 vGround = position.y;
 `;
 
-function patch<T extends THREE.Material>(material: T, raise: { value: number }, contours = false): T {
+function patch<T extends THREE.Material>(material: T, raise: { value: number }, blend: { value: number }, contours = false): T {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { uRaise: raise });
+    Object.assign(shader.uniforms, uniforms, { uRaise: raise, uBlend: blend });
     shader.vertexShader = HEAD + shader.vertexShader
       .replace("#include <begin_vertex>", BEGIN)
+      // Vertex colours cross-fade from the previous theme on the GPU.
+      .replace("#include <color_vertex>", "#ifdef USE_COLOR\nvColor = mix(before, color, uBlend);\n#endif")
       .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = normalize(vec3(objectNormal.x, objectNormal.y / max(uVertical, 0.001), objectNormal.z));");
     if (contours)
       shader.fragmentShader = `uniform float uContour;\nuniform vec3 uContourInk;\nvarying float vGround;\n${shader.fragmentShader}`.replace(
@@ -69,17 +96,31 @@ export interface PartMaterial {
   surface: THREE.MeshStandardMaterial;
   depth: THREE.MeshDepthMaterial;
   raise: { value: number };
+  /** 0 shows the `before` vertex colours, 1 the current ones. */
+  blend: { value: number };
+}
+
+/** Give a geometry new vertex colours, fading over from the ones it shows now. */
+export function recolor(g: THREE.BufferGeometry, m: PartMaterial, next: Float32Array) {
+  const now = g.getAttribute("color")?.array as Float32Array | undefined, old = g.getAttribute("before")?.array as Float32Array | undefined;
+  const from = now && old ? now.map((v, i) => old[i] + (v - old[i]) * m.blend.value) : next;
+  g.setAttribute("before", new THREE.BufferAttribute(from, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(next, 3));
+  if (now) fade(m.blend, 0.5, (k) => {
+    m.blend.value = k;
+  });
+  else m.blend.value = 1;
 }
 
 export function partMaterial(o: { smooth?: boolean; vertexColors?: boolean; contours?: boolean } = {}): PartMaterial {
-  const raise = { value: 1 };
+  const raise = { value: 1 }, blend = { value: 1 };
   return {
-    raise,
+    raise, blend,
     surface: patch(new THREE.MeshStandardMaterial({
       roughness: 0.88, metalness: 0, flatShading: !o.smooth, vertexColors: !!o.vertexColors,
       // Coplanar-ish layers: nudge the terrain back so overlays always win.
       polygonOffset: !!o.smooth, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-    }), raise, o.contours),
-    depth: patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), raise),
+    }), raise, blend, o.contours),
+    depth: patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), raise, blend),
   };
 }

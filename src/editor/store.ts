@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, type ModelSettings } from "@/engine/settings";
 import type { Track } from "@/engine/types";
 
 export type Tab = "shape" | "style" | "text" | "export";
+export type Sheet = "closed" | "half" | "full";
 export type Load = { state: "idle" | "busy" | "ready" } | { state: "error"; message: string };
 
 export interface EditorState {
@@ -23,6 +24,10 @@ export interface EditorState {
   progress: number;
 
   tab: Tab;
+  /** How far the settings are pulled up on a small screen. Ignored on a wide one. */
+  sheet: Sheet;
+  /** Pixels of the stage hidden behind that sheet. */
+  cover: number;
   /** Text waiting for a click on the terrain. */
   placing: string | null;
   activeLabel: string | null;
@@ -64,7 +69,7 @@ const CLEAN = {
   terrain: null, route: null, features: null, text: null,
   terrainLoad: { state: "idle" } as Load, featuresLoad: { state: "idle" } as Load,
   progress: 0, placing: null, activeLabel: null, playing: false, cursor: null, help: false,
-  past: [], future: [],
+  past: [], future: [], sheet: "closed" as Sheet, cover: 0,
 };
 
 export const useEditor = create<EditorState>((set, get) => ({
