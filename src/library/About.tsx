@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { EXPORTS } from "@/editor/exports";
+import { Apps } from "./Apps";
+import { Footer } from "./Footer";
 import { Header } from "./Library";
+import { Watch } from "./Watch";
 
 const Block = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="border-t border-line py-10 md:grid md:grid-cols-[220px_1fr] md:gap-10">
@@ -16,11 +19,8 @@ export function About() {
       <Header />
       <main className="mx-auto w-full max-w-[1120px] px-5 pb-20">
         <h1 className="max-w-[18ch] py-12 text-[clamp(2rem,4.5vw,3.2rem)] leading-[1.06] font-normal tracking-[-0.03em]">From a GPS file to something you can hold</h1>
-        <Block title="Get your file">
-          <p><strong className="font-medium text-ink">Strava:</strong> open an activity on the website, choose the three-dot menu, then Export GPX. Files from a bulk export work too, including the zipped .fit.gz ones.</p>
-          <p><strong className="font-medium text-ink">Garmin Connect:</strong> open an activity, choose the gear icon, then Export File.</p>
-          <p><strong className="font-medium text-ink">Komoot, AllTrails, Google Earth:</strong> export as GPX or KML.</p>
-        </Block>
+        <Watch />
+        <div className="py-20"><Apps /></div>
         <Block title="Print it">
           <p>Pick <strong className="font-medium text-ink">3MF</strong> if you have a multi-colour printer. The terrain, route, water and text arrive as separate coloured parts of one model. Pick <strong className="font-medium text-ink">STL</strong> for a single colour.</p>
           <p>Sizes are real millimetres, so the model arrives in your slicer at the size you chose. It sits flat and needs no supports. A 0.4 mm nozzle handles the default route width well; go wider for models under 80 mm.</p>
@@ -40,6 +40,7 @@ export function About() {
         </Block>
         <Link to="/" className="mt-2 inline-flex h-11 items-center rounded-full bg-ink px-5 font-medium text-black hover:bg-white">Make a model</Link>
       </main>
+      <Footer />
     </>
   );
 }

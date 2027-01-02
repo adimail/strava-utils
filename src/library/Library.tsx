@@ -11,7 +11,10 @@ import { listProjects, loadProject, type ProjectMeta, removeProject, saveProject
 import { ACCEPTED_EXTENSIONS } from "@/engine/parse";
 import { cn } from "@/ui/cn";
 import { IconButton } from "@/ui/controls";
+import { Apps, APPS } from "./Apps";
+import { Footer } from "./Footer";
 import { Hero } from "./Hero";
+import { Watch } from "./Watch";
 import { Logo } from "@/ui/Logo";
 
 export function Header({ over }: { over?: boolean }) {
@@ -28,7 +31,7 @@ export function Header({ over }: { over?: boolean }) {
 function Outputs() {
   const frame = "overflow-hidden rounded-2xl";
   return (
-    <section className="mb-16">
+    <section>
       <h2 className="max-w-[18ch] text-[clamp(1.9rem,3.6vw,3rem)] leading-[1.06] tracking-[-0.03em] text-balance">One file in. Something worth keeping out.</h2>
       <div className="mt-7 grid gap-x-6 gap-y-10 md:grid-cols-[1.45fr_1fr]">
         <figure>
@@ -46,7 +49,7 @@ function Outputs() {
           <Caption title="Print it">A solid model in real millimetres, with every colour as its own part.</Caption>
         </figure>
         <figure className="flex flex-col">
-          <div className={`min-h-0 flex-1 ${frame}`}><img src={asset("samples/poster.webp")} alt="Poster of the Katraj to Sinhagad trail with its distance and climb" loading="lazy" width={1080} height={1920} className="size-full object-cover object-bottom" /></div>
+          <div className={`min-h-0 flex-1 max-md:aspect-[3/4] max-md:flex-none ${frame}`}><img src={asset("samples/poster.webp")} alt="Poster of the Katraj to Sinhagad trail with its distance and climb" loading="lazy" width={1080} height={1920} className="size-full object-cover object-bottom" /></div>
           <Caption title="Hang it up">Posters, stories and wallpapers up to 4K, titled with your numbers.</Caption>
         </figure>
       </div>
@@ -131,7 +134,8 @@ export function Library() {
               {busy === "mount-fuji" && <LoaderCircle className="animate-spin" size={18} />} Try Mount Fuji
             </button>
           </div>
-          <p className="mt-4 text-[13px] text-faint">GPX, TCX, FIT, KML or GeoJSON. Your file stays in this browser.</p>
+          <p className="mt-5 text-[14px] text-soft text-balance">Works with GPX files from {APPS.slice(0, 3).map((a) => a.name).join(", ")} and your other favourite fitness apps.</p>
+          <p className="mt-1 text-[13px] text-faint">Your file stays in this browser.</p>
         </Hero>
         <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { void choose([...(e.target.files ?? [])]); e.target.value = ""; }} />
 
@@ -160,13 +164,19 @@ export function Library() {
             </section>
           )}
 
-          {!has && <Outputs />}
+          {!has && (
+            <div className="mb-20 space-y-20 sm:mb-28 sm:space-y-28">
+              <Watch />
+              <Outputs />
+              <Apps />
+            </div>
+          )}
 
           <section>
-            <h2 className="text-[26px] font-normal tracking-tight">{has ? "Sample routes" : "No file handy? Start with one of these"}</h2>
-            <ul className="mt-6 grid gap-6 sm:grid-cols-3">
+            <h2 className="text-[26px] leading-[1.15] font-normal tracking-tight text-balance">{has ? "Sample routes" : "No file handy? Start with one of these"}</h2>
+            <ul className="mt-6 grid gap-6 max-sm:-mx-5 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-5 max-sm:gap-4 max-sm:overflow-x-auto max-sm:px-5 max-sm:[scrollbar-width:none] sm:grid-cols-3">
               {SAMPLES.map((s) => (
-                <li key={s.file}>
+                <li key={s.file} className="max-sm:w-[78%] max-sm:shrink-0 max-sm:snap-start">
                   <button type="button" disabled={!!busy} onClick={() => sample(s.file)} className="group block w-full text-left">
                     <div className="relative aspect-[16/11] overflow-hidden rounded-2xl">
                       <img src={asset(`samples/${s.file}.webp`)} alt="" loading="lazy" width={800} height={550} className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
@@ -181,6 +191,7 @@ export function Library() {
           </section>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }
