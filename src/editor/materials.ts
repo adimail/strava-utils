@@ -79,6 +79,8 @@ function patch<T extends THREE.Material>(material: T, raise: { value: number }, 
 export const ringMaterial = () =>
   new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
+    // A hair above the floor, which depth precision cannot tell apart from far away.
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
     uniforms: { uStep: { value: 50 }, uReach: { value: 300 }, uInk: { value: new THREE.Color() }, uLine: uniforms.uLine },
     vertexShader: "varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `

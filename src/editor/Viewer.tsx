@@ -380,8 +380,8 @@ function Rig() {
       untouched.current = false;
       if (c) c.smoothTime = 0.28;
     };
-    c?.addEventListener("controlstart", grab);
-    return () => c?.removeEventListener("controlstart", grab);
+    c?.addEventListener("control", grab);
+    return () => c?.removeEventListener("control", grab);
   }, []);
   const cover = useEditor((s) => s.cover);
   useEffect(() => {
