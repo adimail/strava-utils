@@ -1,5 +1,5 @@
-import { Box, Check, Clapperboard, Download, Hexagon, Image as ImageIcon, LoaderCircle, MapPin, Palette, Plus, RotateCw, Trash2, Type, Wand2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Box, Check, Clapperboard, Download, Hexagon, Image as ImageIcon, LoaderCircle, MapPin, Palette, Plus, RotateCw, Share, Trash2, Type, Wand2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { bytes, metres, summary } from "@/app/format";
 import { usePrefs } from "@/app/prefs";
@@ -10,7 +10,7 @@ import { FEATURE_KEYS, type FeatureKey, type Shape } from "@/engine/types";
 import { cn } from "@/ui/cn";
 import { Button, IconButton, Section, Segmented, Slider, Switch, TextField } from "@/ui/controls";
 import { ringStep } from "./ground";
-import { download, EXPORTS, exportAll, type ExportItem, type Job } from "./exports";
+import { canShare, download, EXPORTS, exportAll, type ExportItem, type Job, type Result, share } from "./exports";
 import { retryFeatures } from "./pipeline";
 import { Sheet } from "./Sheet";
 import { type Tab, useEditor } from "./store";
@@ -305,10 +305,11 @@ function TextPanel() {
   );
 }
 
-const QUICK = [
+/** Upright pictures and video on a phone, where they are about to be posted. */
+const quick = (phone: boolean) => [
   { id: "3mf", title: "Print", detail: "Colour 3MF", Icon: Box },
-  { id: "poster", title: "Image", detail: "4:5 poster", Icon: ImageIcon },
-  { id: "flyover", title: "Video", detail: "16 s flyover", Icon: Clapperboard },
+  phone ? { id: "story", title: "Image", detail: "9:16 story", Icon: ImageIcon } : { id: "poster", title: "Image", detail: "4:5 poster", Icon: ImageIcon },
+  phone ? { id: "flyover-story", title: "Video", detail: "14 s story", Icon: Clapperboard } : { id: "flyover", title: "Video", detail: "16 s flyover", Icon: Clapperboard },
 ];
 
 /** An export started early would silently lack forests or water. */
@@ -328,7 +329,13 @@ function ExportPanel() {
   const mapBusy = useEditor((s) => s.featuresLoad.state === "busy");
   const units = usePrefs((s) => s.units);
   const [busy, setBusy] = useState<{ id: string; progress: number } | null>(null);
-  const [done, setDone] = useState<{ id: string; size: number } | null>(null);
+  const [done, setDone] = useState<Result | null>(null);
+  const phone = useMedia("(pointer: coarse)"), top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!done) return;
+    top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    return () => URL.revokeObjectURL(done.url);
+  }, [done]);
   const abort = useRef<AbortController | null>(null);
 
   const run = async (id: string, fn: (job: Job) => ReturnType<ExportItem["run"]>) => {
@@ -338,8 +345,9 @@ function ExportPanel() {
     try {
       await layersSettled();
       const file = await fn({ units, signal: abort.current.signal, progress: (progress) => setBusy({ id, progress }) });
-      download(file);
-      setDone({ id, size: file.blob.size });
+      // Sharing needs a fresh tap, so a phone gets the finished file with buttons instead.
+      if (!canShare(file)) download(file);
+      setDone({ id, ...file, url: URL.createObjectURL(file.blob) });
     } catch (e) {
       if ((e as Error).name !== "AbortError") toast.error((e as Error).message);
     } finally {
@@ -349,9 +357,10 @@ function ExportPanel() {
 
   return (
     <>
-      <div className="p-5">
+      <div ref={top} className="p-5 narrow:pt-2">
+        {done && <Finished result={done} onClose={() => setDone(null)} />}
         <div className="grid grid-cols-3 gap-2">
-          {QUICK.map(({ id, title, detail, Icon }) => {
+          {quick(phone).map(({ id, title, detail, Icon }) => {
             const item = EXPORTS.flatMap((g) => g.items).find((i) => i.id === id)!;
             const mine = busy?.id === id;
             return (
@@ -360,7 +369,7 @@ function ExportPanel() {
                 {mine ? <LoaderCircle size={20} className="animate-spin" /> : done?.id === id ? <Check size={20} /> : <Icon size={20} strokeWidth={1.5} />}
                 <span>
                   <span className="block text-[14px] font-medium">{title}</span>
-                  <span className="block text-[12px] whitespace-nowrap opacity-65 wide:short:text-[11px]">{mine && busy.progress ? `${Math.round(busy.progress * 100)}%` : done?.id === id ? bytes(done.size) : detail}</span>
+                  <span className="block text-[12px] whitespace-nowrap opacity-65 wide:short:text-[11px]">{mine && busy.progress ? `${Math.round(busy.progress * 100)}%` : done?.id === id ? bytes(done.blob.size) : detail}</span>
                 </span>
                 {mine && <span className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-brand transition-transform duration-200" style={{ transform: `scaleX(${busy.progress || 0.1})` }} />}
               </button>
@@ -368,14 +377,14 @@ function ExportPanel() {
           })}
         </div>
         <div className="mt-3">
-          {busy?.id === "all" || busy?.id === "flyover" ? (
+          {busy?.id === "all" || busy?.id.startsWith("flyover") ? (
             <Progress value={busy.progress} onCancel={() => abort.current?.abort()} />
           ) : (
             <Button className="w-full" disabled={!ready || !!busy} onClick={() => run("all", exportAll)}>Download everything as a zip</Button>
           )}
         </div>
         <p className="mt-2.5 text-[12px] text-faint">
-          {mapBusy ? "Map layers are still loading. Exports start once they are in." : done?.id === "all" ? `Saved, ${bytes(done.size)}` : "Images and video use the look you see now."}
+          {mapBusy ? "Map layers are still loading. Exports start once they are in." : done?.id === "all" ? `Ready, ${bytes(done.blob.size)}` : "Images and video use the look you see now."}
         </p>
       </div>
       {EXPORTS.map((g) => (
@@ -391,7 +400,7 @@ function ExportPanel() {
                     className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-raised disabled:opacity-45">
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-medium">{item.name}</span>
-                      <span className="block text-[12px] text-faint">{done?.id === item.id ? `Saved, ${bytes(done.size)}` : item.use}</span>
+                      <span className="block text-[12px] text-faint">{done?.id === item.id ? `Ready, ${bytes(done.blob.size)}` : item.use}</span>
                     </span>
                     {done?.id === item.id ? <Check size={16} /> : <span className="text-[12px] text-soft">{item.ext}</span>}
                   </button>
@@ -402,6 +411,31 @@ function ExportPanel() {
         </section>
       ))}
     </>
+  );
+}
+
+/** What was just made, to look at and pass on. */
+function Finished({ result, onClose }: { result: Result; onClose: () => void }) {
+  const kind = result.blob.type.split("/")[0], shares = canShare(result);
+  const media = "mx-auto max-h-56 max-w-full rounded-lg";
+  return (
+    <div role="status" className="mb-4 overflow-hidden rounded-xl border border-line bg-raised/50">
+      {kind === "image" && <div className="p-3 pb-0"><img src={result.url} alt="Your export" className={media} /></div>}
+      {kind === "video" && <div className="p-3 pb-0"><video src={result.url} className={media} autoPlay muted loop playsInline /></div>}
+      <div className="flex items-center gap-2 p-3">
+        <p className="min-w-0 flex-1 pl-1">
+          <span className="block truncate text-[13px] font-medium">{result.filename}</span>
+          <span className="block text-[12px] text-faint">{bytes(result.blob.size)}{!shares && ", saved to your downloads"}</span>
+        </p>
+        {shares && (
+          <Button variant="primary" onClick={() => void share(result).catch((e) => {
+            if ((e as Error).name !== "AbortError") download(result);
+          })}><Share size={15} /> Share</Button>
+        )}
+        {shares ? <IconButton label="Save the file" onClick={() => download(result)}><Download size={16} /></IconButton>
+          : <IconButton label="Close" onClick={onClose}><X size={16} /></IconButton>}
+      </div>
+    </div>
   );
 }
 

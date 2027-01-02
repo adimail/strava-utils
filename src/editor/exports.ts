@@ -172,6 +172,22 @@ export async function exportAll(job: Job): Promise<{ blob: Blob; filename: strin
   return { blob: blobOf(zipSync(files), "application/zip"), filename: `${slug(title())}-everything.zip` };
 }
 
+/** A finished export, ready to preview, save again or hand to another app. */
+export interface Result {
+  id: string;
+  blob: Blob;
+  filename: string;
+  url: string;
+}
+
+const asFile = ({ blob, filename }: { blob: Blob; filename: string }) => new File([blob], filename, { type: blob.type });
+
+/** Phones have a share sheet that reaches Photos, Messages and the social apps; laptops want the file. */
+export const canShare = (r: { blob: Blob; filename: string }) =>
+  matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: [asFile(r)] });
+
+export const share = (r: { blob: Blob; filename: string }) => navigator.share({ files: [asFile(r)] });
+
 export function download({ blob, filename }: { blob: Blob; filename: string }) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

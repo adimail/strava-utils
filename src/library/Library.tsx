@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { asset } from "@/app/asset";
 import { date, km, metres } from "@/app/format";
-import { importFiles, importSample, SAMPLES } from "@/app/import";
+import { importSample, SAMPLES } from "@/app/import";
+import { useImporter } from "@/app/Importer";
 import { usePrefs } from "@/app/prefs";
 import { listProjects, loadProject, type ProjectMeta, removeProject, saveProject } from "@/app/projects";
 import { ACCEPTED_EXTENSIONS } from "@/engine/parse";
@@ -58,19 +59,20 @@ const Caption = ({ title, children }: { title: string; children: string }) => (
 );
 
 const SEEN = "topographer-has-routes";
+// iOS greys out every file whose extension it does not know, .gpx and .fit included.
+const ACCEPT = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  ? undefined : ACCEPTED_EXTENSIONS.join(",");
 
 export function Library() {
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [projects, setProjects] = useState<ProjectMeta[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
   const units = usePrefs((s) => s.units);
   // Known before the database answers, so the page does not jump.
   const [returning] = useState(() => !!localStorage.getItem(SEEN));
 
   const refresh = useCallback(() => void listProjects().then(setProjects).catch(() => setProjects([])), []);
-  useEffect(refresh, [refresh]);
   useEffect(() => {
     if (projects) projects.length ? localStorage.setItem(SEEN, "1") : localStorage.removeItem(SEEN);
   }, [projects]);
@@ -81,41 +83,12 @@ export function Library() {
   }, []);
 
   const open = (id: string) => void navigate({ to: "/topographer/$id", params: { id } });
-  const add = useCallback(async (files: File[]) => {
-    if (!files.length) return;
-    setBusy("files");
-    const ids = await importFiles(files);
-    setBusy(null);
-    if (ids.length === 1) return open(ids[0]);
-    if (ids.length) toast.success(`${ids.length} routes added`);
-    refresh();
-  }, [refresh]);
-
-  // Accept a drop anywhere on the page.
-  useEffect(() => {
-    let depth = 0;
-    const files = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
-    const enter = (e: DragEvent) => { if (files(e)) { depth++; setOver(true); } };
-    const leave = (e: DragEvent) => { if (files(e) && --depth <= 0) { depth = 0; setOver(false); } };
-    const hover = (e: DragEvent) => files(e) && e.preventDefault();
-    const drop = (e: DragEvent) => {
-      if (!files(e)) return;
-      e.preventDefault();
-      depth = 0;
-      setOver(false);
-      void add([...e.dataTransfer!.files]);
-    };
-    addEventListener("dragenter", enter);
-    addEventListener("dragleave", leave);
-    addEventListener("dragover", hover);
-    addEventListener("drop", drop);
-    return () => {
-      removeEventListener("dragenter", enter);
-      removeEventListener("dragleave", leave);
-      removeEventListener("dragover", hover);
-      removeEventListener("drop", drop);
-    };
-  }, [add]);
+  const { busy: reading, added, add } = useImporter();
+  useEffect(refresh, [refresh, added]);
+  const choose = async (files: File[]) => {
+    const id = await add(files);
+    if (id) open(id);
+  };
 
   const remove = async (p: ProjectMeta) => {
     const full = await loadProject(p.id);
@@ -148,10 +121,10 @@ export function Library() {
           <h1 className="text-[clamp(2.5rem,5.2vw,4.25rem)] leading-[1.02] font-normal tracking-[-0.035em] text-balance">Turn your paths into 3D landscapes</h1>
           <p className="mt-5 max-w-[42ch] text-[17px] leading-snug text-soft text-balance">Drop in a ride, run or hike. Get the land you crossed as a model to print, share or animate.</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
-            <button type="button" disabled={!!busy} onClick={() => input.current?.click()}
+            <button type="button" disabled={!!busy || reading} onClick={() => input.current?.click()}
               className="inline-flex h-12 items-center gap-2.5 rounded-full bg-ink px-6 text-[15px] font-medium text-black transition-colors hover:bg-white disabled:opacity-60">
-              {busy === "files" ? <LoaderCircle className="animate-spin" size={18} /> : <Upload size={18} strokeWidth={1.75} />}
-              {busy === "files" ? "Reading your route" : "Choose a file"}
+              {reading ? <LoaderCircle className="animate-spin" size={18} /> : <Upload size={18} strokeWidth={1.75} />}
+              {reading ? "Reading your route" : "Choose a file"}
             </button>
             <button type="button" disabled={!!busy} onClick={() => sample("mount-fuji")}
               className="inline-flex h-12 items-center gap-2.5 rounded-full border border-white/25 bg-black/40 px-6 text-[15px] transition-colors hover:border-white disabled:opacity-60">
@@ -160,7 +133,7 @@ export function Library() {
           </div>
           <p className="mt-4 text-[13px] text-faint">GPX, TCX, FIT, KML or GeoJSON. Your file stays in this browser.</p>
         </Hero>
-        <input ref={input} type="file" multiple hidden accept={ACCEPTED_EXTENSIONS.join(",")} onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
+        <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { void choose([...(e.target.files ?? [])]); e.target.value = ""; }} />
 
         <div className="relative mx-auto w-full max-w-[1240px] px-5 pt-2 pb-20 sm:px-8">
           {has && (
@@ -208,11 +181,6 @@ export function Library() {
           </section>
         </div>
       </main>
-      {over && (
-        <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-black/80 p-5 backdrop-blur-sm">
-          <div className="grid size-full place-items-center rounded-2xl border border-brand"><p className="text-[clamp(1.75rem,4vw,3rem)] tracking-tight">Drop to import</p></div>
-        </div>
-      )}
     </div>
   );
 }
