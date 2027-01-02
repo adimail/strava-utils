@@ -1,4 +1,4 @@
-import { Box, Check, Clapperboard, Image as ImageIcon, LoaderCircle, MapPin, Plus, RotateCw, Trash2, Wand2, X } from "lucide-react";
+import { Box, Check, Clapperboard, Download, Hexagon, Image as ImageIcon, LoaderCircle, MapPin, Palette, Plus, RotateCw, Trash2, Type, Wand2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { bytes, metres, summary } from "@/app/format";
@@ -12,29 +12,34 @@ import { Button, IconButton, Section, Segmented, Slider, Switch, TextField } fro
 import { ringStep } from "./ground";
 import { download, EXPORTS, exportAll, type ExportItem, type Job } from "./exports";
 import { retryFeatures } from "./pipeline";
+import { Sheet } from "./Sheet";
 import { type Tab, useEditor } from "./store";
+import { useMedia, WIDE } from "@/ui/useMedia";
+import { useShallow } from "zustand/react/shallow";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "style", label: "Style" },
-  { id: "shape", label: "Shape" },
-  { id: "text", label: "Text" },
-  { id: "export", label: "Export" },
-];
+const TABS = [
+  { id: "style", label: "Style", Icon: Palette },
+  { id: "shape", label: "Shape", Icon: Hexagon },
+  { id: "text", label: "Text", Icon: Type },
+  { id: "export", label: "Export", Icon: Download },
+] satisfies { id: Tab; label: string; Icon: unknown }[];
 
 export function Panel() {
-  const tab = useEditor((s) => s.tab), set = useEditor((s) => s.set);
+  const tab = useEditor((s) => s.tab), sheet = useEditor((s) => s.sheet), set = useEditor((s) => s.set);
+  const wide = useMedia(WIDE), closed = !wide && sheet === "closed";
   return (
-    <aside className="flex min-h-0 flex-col bg-panel lg:w-[360px] lg:border-l lg:border-line" aria-label="Model settings">
-      <div role="tablist" className="sticky top-0 z-10 flex h-14 shrink-0 gap-1 border-b border-line bg-panel px-3">
+    <aside className="relative z-20 flex min-h-0 flex-col bg-panel narrow:shrink-0 wide:w-[360px] wide:border-l wide:border-line wide:short:w-[320px]" aria-label="Model settings">
+      <div role="tablist" className="relative z-20 flex h-14 shrink-0 gap-1 bg-panel px-3 narrow:box-content narrow:border-t narrow:border-line narrow:pb-[env(safe-area-inset-bottom)] wide:border-b wide:border-line wide:pr-[max(0.75rem,env(safe-area-inset-right))] short:h-12">
         {TABS.map((t, i) => (
           <button
-            key={t.id} id={`tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="panel" tabIndex={tab === t.id ? 0 : -1}
+            key={t.id} id={`tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id && !closed} aria-controls="panel" tabIndex={tab === t.id ? 0 : -1}
             className={cn(
-              "relative h-full flex-1 text-[14px] text-faint transition-colors duration-150 hover:text-ink",
-              "after:absolute after:inset-x-2 after:-bottom-px after:h-px after:bg-ink after:opacity-0 after:transition-opacity",
-              tab === t.id && "text-ink after:opacity-100",
+              "relative flex h-full flex-1 items-center justify-center text-[14px] text-faint transition-colors duration-150 hover:text-ink narrow:flex-col narrow:gap-1 narrow:text-[11px]",
+              "wide:after:absolute wide:after:inset-x-2 wide:after:-bottom-px wide:after:h-px wide:after:bg-ink wide:after:opacity-0 wide:after:transition-opacity",
+              tab === t.id && !closed && "text-ink wide:after:opacity-100",
             )}
-            onClick={() => set({ tab: t.id })}
+            // On a phone, a second tap on the open tab puts the sheet away.
+            onClick={() => set({ tab: t.id, sheet: tab === t.id && sheet !== "closed" ? "closed" : sheet === "closed" ? "half" : sheet })}
             onKeyDown={(e) => {
               const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
               if (!d) return;
@@ -43,16 +48,17 @@ export function Panel() {
               document.getElementById(`tab-${next}`)?.focus();
             }}
           >
+            <t.Icon size={20} strokeWidth={1.6} className="wide:hidden" aria-hidden="true" />
             {t.label}
           </button>
         ))}
       </div>
-      <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <Sheet label={TABS.find((t) => t.id === tab)!.label}>
         {tab === "shape" && <ShapePanel />}
         {tab === "style" && <StylePanel />}
         {tab === "text" && <TextPanel />}
         {tab === "export" && <ExportPanel />}
-      </div>
+      </Sheet>
     </aside>
   );
 }
@@ -122,6 +128,12 @@ const MODES: { value: RouteColorMode; label: string }[] = [
   { value: "speed", label: "Speed" }, { value: "hr", label: "Heart" },
 ];
 
+/** Bring the chosen theme into the strip on a phone, without moving the page. */
+const intoView = (el: HTMLElement | null) => {
+  const row = el?.parentElement;
+  if (el && row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+};
+
 function StylePanel() {
   const s = useEditor((x) => x.settings), update = useEditor((x) => x.update);
   const terrain = useEditor((x) => x.terrain), track = useEditor((x) => x.track);
@@ -140,13 +152,14 @@ function StylePanel() {
   return (
     <>
       <Section title="Theme">
-        <div className="-mx-1 grid grid-cols-4 gap-1" role="radiogroup" aria-label="Theme">
+        <div className="-mx-1 grid grid-cols-4 gap-1 narrow:fade-x narrow:-mr-5 narrow:flex narrow:overflow-x-auto narrow:pr-5" role="radiogroup" aria-label="Theme">
           {THEMES.map((t) => (
             <button
               key={t.id} type="button" role="radio" aria-checked={t.id === s.theme}
+              ref={t.id === s.theme ? intoView : undefined}
               // A new theme brings its own route colour along.
               onClick={() => update({ theme: t.id, routeColor: null })}
-              className={cn("rounded-lg border border-transparent p-1 pb-1.5 text-[12px] text-soft transition-colors hover:text-ink", t.id === s.theme && "border-ink text-ink")}
+              className={cn("rounded-lg border border-transparent p-1 pb-1.5 narrow:w-[88px] narrow:shrink-0 text-[12px] text-soft transition-colors hover:text-ink", t.id === s.theme && "border-ink text-ink")}
             >
               <svg viewBox="0 0 90 56" className="mb-1.5 block w-full rounded-[5px]" aria-hidden="true" style={{ background: `linear-gradient(${t.background[0]}, ${t.background[1]})` }}>
                 <path d="M6 46 30 20l12 12 12-16 30 30z" fill={t.ramp[Math.floor(t.ramp.length / 2)]} />
@@ -208,13 +221,16 @@ function StylePanel() {
 }
 
 function TextPanel() {
-  const { settings: s, update, set, placing, activeLabel, features, terrain, project } = useEditor();
+  const { settings: s, update, set, placing, activeLabel, features, terrain, project } = useEditor(useShallow((x) => ({
+    settings: x.settings, update: x.update, set: x.set, placing: x.placing, activeLabel: x.activeLabel, features: x.features, terrain: x.terrain, project: x.project,
+  })));
   const units = usePrefs((x) => x.units);
   const [text, setText] = useState("");
   const place = () => {
     const t = text.trim();
     if (!t) return;
-    set({ placing: t });
+    // Clear the way to the model on a phone; placing the label brings this back.
+    set({ placing: t, sheet: "closed" });
     setText("");
   };
   const edit = (id: string, patch: object) => update({ labels: s.labels.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
@@ -233,7 +249,7 @@ function TextPanel() {
       <Section title="Labels on the terrain">
         {placing ? (
           <div className="flex items-center justify-between gap-2 rounded-full border border-brand py-1 pr-1 pl-4 text-[13px]">
-            <span>Click the model to place <strong className="font-semibold">{placing}</strong></span>
+            <span><span className="pointer-coarse:hidden">Click</span><span className="pointer-fine:hidden">Tap</span> the model to place <strong className="font-semibold">{placing}</strong></span>
             <IconButton label="Cancel placing" className="size-7" onClick={() => set({ placing: null })}><X size={15} /></IconButton>
           </div>
         ) : (
@@ -344,7 +360,7 @@ function ExportPanel() {
                 {mine ? <LoaderCircle size={20} className="animate-spin" /> : done?.id === id ? <Check size={20} /> : <Icon size={20} strokeWidth={1.5} />}
                 <span>
                   <span className="block text-[14px] font-medium">{title}</span>
-                  <span className="block text-[12px] opacity-65">{mine && busy.progress ? `${Math.round(busy.progress * 100)}%` : done?.id === id ? bytes(done.size) : detail}</span>
+                  <span className="block text-[12px] whitespace-nowrap opacity-65 wide:short:text-[11px]">{mine && busy.progress ? `${Math.round(busy.progress * 100)}%` : done?.id === id ? bytes(done.size) : detail}</span>
                 </span>
                 {mine && <span className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-brand transition-transform duration-200" style={{ transform: `scaleX(${busy.progress || 0.1})` }} />}
               </button>

@@ -62,13 +62,13 @@ export function Editor({ id }: { id: string }) {
     );
 
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh lg:flex-row lg:overflow-hidden">
-      <div className="sticky top-0 z-20 flex h-[62dvh] min-w-0 flex-col lg:static lg:h-auto lg:flex-1">
+    <div className="flex h-dvh flex-col overflow-hidden wide:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <TopBar />
         {ready ? <Stage /> : <div className="flex-1" />}
         <Profile />
       </div>
-      {ready ? <Panel /> : <div className="bg-panel lg:w-[360px] lg:border-l lg:border-line" />}
+      {ready ? <Panel /> : <div className="bg-panel narrow:h-15 wide:w-[360px] wide:border-l wide:border-line wide:short:w-[320px]" />}
     </div>
   );
 }
@@ -81,7 +81,7 @@ function TopBar() {
   const [name, setName] = useState("");
   useEffect(() => setName(project?.name ?? ""), [project?.name]);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-2">
+    <header className="relative z-10 flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-2 pl-[max(0.5rem,env(safe-area-inset-left))] short:h-12">
       <Link to="/" aria-label="Your routes" title="Your routes" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-soft transition-colors hover:bg-raised hover:text-ink"><ArrowLeft size={18} /></Link>
       <h1 className="min-w-0 flex-1">
         <input
@@ -95,7 +95,7 @@ function TopBar() {
       <IconButton label="Undo (Ctrl or ⌘ Z)" disabled={!canUndo} onClick={undo}><Undo2 size={17} /></IconButton>
       <IconButton label="Redo (Shift Ctrl or ⌘ Z)" disabled={!canRedo} onClick={redo}><Redo2 size={17} /></IconButton>
       <Button variant="ghost" className="w-11 px-0" aria-label={`Units: ${units}. Switch`} title="Switch units" onClick={() => setUnits(units === "metric" ? "imperial" : "metric")}>{units === "metric" ? "km" : "mi"}</Button>
-      <Button variant="primary" className="ml-1" onClick={() => set({ tab: "export" })}><Download size={15} /> Export</Button>
+      <Button variant="primary" className="ml-1 narrow:hidden" onClick={() => set({ tab: "export", sheet: "half" })}><Download size={15} /> Export</Button>
     </header>
   );
 }
@@ -106,16 +106,19 @@ function Stage() {
   const outline = useEditor((s) => s.project?.outline), placing = useEditor((s) => s.placing);
   const rings = useEditor((s) => s.settings.rings), terrain = useEditor((s) => s.terrain);
   const units = usePrefs((s) => s.units);
+  const cover = useEditor((s) => s.cover), sheet = useEditor((s) => s.sheet), playing = useEditor((s) => s.playing);
   const help = useEditor((s) => s.help);
   const setHelp = (v: boolean) => useEditor.getState().set({ help: v });
   const chip = theme.light ? "text-neutral-700 hover:bg-black/10 hover:text-black" : "text-white/75 hover:bg-white/15 hover:text-white";
   const glass = theme.light ? "border-black/15 bg-white/60" : "border-white/15 bg-black/55";
   return (
-    <div id="stage" className="relative min-h-0 flex-1 overflow-hidden" style={{ background: `radial-gradient(ellipse at 50% 42%, ${theme.background[0]}, ${theme.background[1]} 75%)` }}>
+    <div id="stage" className="stage relative min-h-0 flex-1 overflow-hidden" style={{ "--stage-near": theme.background[0], "--stage-far": theme.background[1] } as React.CSSProperties}>
       <div className="absolute inset-0"><Suspense><Viewer /></Suspense></div>
 
+      {/* Everything drawn over the model keeps to the part a phone sheet leaves visible. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 *:pointer-events-auto" style={{ bottom: cover }}>
       {!has && load.state !== "error" && (
-        <div role="status" className="pointer-events-none absolute inset-0 grid place-items-center">
+        <div role="status" className="pointer-events-none! absolute inset-0 grid place-items-center">
           <div className="w-56 text-center">
             <svg viewBox="0 0 100 100" className="mx-auto size-40" fill="none" aria-hidden="true">
               {outline && <path d={outline} pathLength={1} className="draw" stroke={theme.route} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
@@ -131,23 +134,28 @@ function Stage() {
           <Button variant="primary" onClick={() => void retryTerrain()}><RotateCw size={14} /> Try again</Button>
         </div>
       )}
-      {placing && <p role="status" className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[13px] whitespace-nowrap text-white">Click to place “{placing}”, Esc to cancel</p>}
+      {placing && (
+        <p role="status" className="pointer-events-none! absolute top-4 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 truncate rounded-full bg-black/75 px-4 py-2 text-[13px] text-white narrow:top-16">
+          <span className="pointer-coarse:hidden">Click to place “{placing}”, Esc to cancel</span>
+          <span className="pointer-fine:hidden">Tap the model to place “{placing}”</span>
+        </p>
+      )}
 
       <div className={`absolute top-3 left-3 flex rounded-full border p-0.5 backdrop-blur-md ${glass}`}>
         {([["hero", "3D view (1)", Box], ["top", "Top view (2)", Square]] as const).map(([n, label, Icon]) => (
           <IconButton key={n} label={label} className={chip} onClick={() => view(n)}><Icon size={16} strokeWidth={1.75} /></IconButton>
         ))}
         <IconButton label="Full screen (F)" className={chip} onClick={fullscreen}><Maximize size={15} strokeWidth={1.75} /></IconButton>
-        <IconButton label="Keyboard shortcuts (?)" className={`${chip} max-lg:hidden`} aria-expanded={help} onClick={() => setHelp(!help)}><Keyboard size={16} strokeWidth={1.75} /></IconButton>
+        <IconButton label="Keyboard shortcuts (?)" className={`${chip} pointer-coarse:hidden narrow:hidden`} aria-expanded={help} onClick={() => setHelp(!help)}><Keyboard size={16} strokeWidth={1.75} /></IconButton>
       </div>
       {terrain && (
-        <dl className={`pointer-events-none absolute top-4 right-4 grid grid-cols-[auto_auto] gap-x-4 text-right text-[12px] tabular-nums max-sm:hidden ${theme.light ? "text-black/70" : "text-white/70"}`}>
+        <dl className={`pointer-events-none! absolute top-4 right-4 grid grid-cols-[auto_auto] gap-x-4 text-right text-[12px] tabular-nums max-sm:hidden ${theme.light ? "text-black/70" : "text-white/70"}`}>
           <dt>Scale</dt><dd>1:{Math.round(1000 / terrain.scale).toLocaleString("en-US")}</dd>
           {rings && <><dt>Rings</dt><dd>{ringStep(terrain, units).label}</dd></>}
         </dl>
       )}
-      {terrain && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-8 text-center"><Hint light={theme.light} /></div>
+      {terrain && !playing && !(cover && sheet === "full") && (
+        <div className="pointer-events-none! absolute inset-x-0 bottom-8 text-center"><Hint light={theme.light} /></div>
       )}
       {help && (
         <dl className="absolute top-14 left-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-xl border border-line bg-panel p-4 text-[13px]">
@@ -159,6 +167,7 @@ function Stage() {
         <a className="hover:underline" href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>{" "}
         <a className="hover:underline" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">Terrain: Mapzen</a>
       </p>
+      </div>
     </div>
   );
 }
@@ -213,7 +222,7 @@ function useShortcuts() {
         e.preventDefault();
         s.set({ playing: !s.playing });
       } else if (e.key === "?") s.set({ help: !s.help });
-      else if (e.key === "e") s.set({ tab: "export" });
+      else if (e.key === "e") s.set({ tab: "export", sheet: "half" });
       else if (e.key === "f") fullscreen();
     };
     addEventListener("keydown", on);

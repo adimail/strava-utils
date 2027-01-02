@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { duration, km, metres, speed } from "@/app/format";
 import { usePrefs } from "@/app/prefs";
 import { IconButton } from "@/ui/controls";
+import { themeById } from "@/engine/themes";
 import { indexAt } from "./ground";
 import { useEditor } from "./store";
 
@@ -12,7 +13,8 @@ export function Profile() {
   const terrain = useEditor((s) => s.terrain), sport = useEditor((s) => s.project?.sport), track = useEditor((s) => s.track);
   const playing = useEditor((s) => s.playing), set = useEditor((s) => s.set);
   const units = usePrefs((s) => s.units);
-  const line = useRef<HTMLDivElement>(null), readout = useRef<HTMLDivElement>(null), totals = useRef<HTMLDListElement>(null);
+  const color = useEditor((s) => s.settings.routeColor ?? themeById(s.settings.theme).route);
+  const line = useRef<HTMLDivElement>(null), past = useRef<SVGGElement>(null), readout = useRef<HTMLDivElement>(null), totals = useRef<HTMLDListElement>(null);
 
   const path = useMemo(() => {
     if (!terrain) return "";
@@ -42,6 +44,7 @@ export function Profile() {
       if (line.current) line.current.style.opacity = on ? "1" : "0";
       if (readout.current) readout.current.hidden = !on;
       if (totals.current) totals.current.style.visibility = on ? "hidden" : "visible";
+      if (past.current) past.current.style.clipPath = `inset(0 ${on ? 100 - cursor * 100 : 0}% 0 0)`;
       if (!on || !line.current || !readout.current) return;
       line.current.style.left = `${cursor * 100}%`;
       const i = Math.round(indexAt(t.series.dist, cursor)), g = t.series.grade[i];
@@ -54,7 +57,7 @@ export function Profile() {
     return useEditor.subscribe((s, p) => s.cursor !== p.cursor && draw());
   }, [units, sport]);
 
-  if (!terrain || !track) return <div className="h-[132px] shrink-0 border-t border-line bg-panel" />;
+  if (!terrain || !track) return <div className="h-[132px] shrink-0 border-t border-line bg-panel narrow:h-[116px] short:h-12" />;
   const { stats } = terrain;
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -66,27 +69,31 @@ export function Profile() {
     ...(stats.avgHr ? [["Heart rate", `${Math.round(stats.avgHr)} bpm`]] as [string, string][] : []),
   ];
   return (
-    <section aria-label="Elevation profile" className="relative shrink-0 border-t border-line bg-panel">
-      <div className="relative flex h-12 items-center gap-3 px-3">
+    <section id="profile" aria-label="Elevation profile" className="relative shrink-0 border-t border-line bg-panel">
+      <div className="relative flex h-12 items-center gap-3 px-3 narrow:h-15 narrow:gap-4 narrow:px-4">
         <IconButton label={playing ? "Pause flyover (Space)" : "Play flyover (Space)"} className="border border-line text-ink hover:border-faint" onClick={() => set({ playing: !playing })}>
           {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </IconButton>
-        <dl ref={totals} className="flex min-w-0 flex-1 gap-6 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
+        <dl ref={totals} className="fade-x flex min-w-0 flex-1 gap-6 overflow-x-auto pr-7 whitespace-nowrap">
           {facts.map(([k, v]) => (
-            <div key={k} className="flex items-baseline gap-2 text-[13px]"><dt className="text-faint">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>
+            <div key={k} className="flex items-baseline gap-2 text-[13px] narrow:flex-col narrow:gap-0 narrow:leading-[1.35]"><dt className="text-faint narrow:text-[11px]">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>
           ))}
         </dl>
-        <div ref={readout} hidden className="pointer-events-none absolute left-15 text-[13px] font-medium whitespace-pre tabular-nums" />
+        <div ref={readout} hidden className="pointer-events-none absolute left-15 narrow:left-17 text-[13px] font-medium whitespace-pre tabular-nums" />
       </div>
       <div
-        className="relative h-[84px] cursor-crosshair touch-none"
+        className="relative h-[84px] cursor-crosshair touch-none narrow:h-14 short:hidden"
         onPointerMove={(e) => (!playing || e.buttons) && scrub(e)}
         onPointerDown={scrub}
         onPointerLeave={() => !playing && set({ cursor: null })}
       >
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="size-full" role="img" aria-label={`Elevation from ${metres(stats.minEle, units)} to ${metres(stats.maxEle, units)}`}>
-          <path d={`${path}L${W} ${H}L0 ${H}Z`} className="fill-brand/10" />
-          <path d={path} fill="none" className="stroke-brand" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d={path} fill="none" className="stroke-faint/50" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <g ref={past} className="transition-colors duration-500" style={{ color }}>
+            <rect width={W} height={H} fill="none" />
+            <path d={`${path}L${W} ${H}L0 ${H}Z`} fill="currentColor" fillOpacity="0.14" />
+            <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </g>
         </svg>
         <div ref={line} className="pointer-events-none absolute inset-y-0 w-px bg-ink opacity-0" />
       </div>
